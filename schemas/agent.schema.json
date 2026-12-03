@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent",
+  "type": "object",
+  "properties": {
+    "capabilities": {
+      "$ref": "#/$defs/LabelList32"
+    },
+    "cli": {
+      "$ref": "#/$defs/Label"
+    },
+    "cost_class": {
+      "$ref": "#/$defs/CostClass"
+    },
+    "id": {
+      "$ref": "#/$defs/Label"
+    },
+    "model": {
+      "$ref": "#/$defs/Label"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "vendor": {
+      "$ref": "#/$defs/Label"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "vendor",
+    "cli",
+    "model",
+    "capabilities",
+    "cost_class"
+  ],
+  "$defs": {
+    "CostClass": {
+      "type": "string",
+      "enum": [
+        "low",
+        "standard",
+        "high"
+      ]
+    },
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "LabelList32": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Label"
+      },
+      "maxItems": 32
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

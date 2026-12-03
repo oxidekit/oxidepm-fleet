@@ -1,0 +1,161 @@
+{
+  "account-label": {
+    "label": "local",
+    "owner": "operator",
+    "schema": 1
+  },
+  "agent": {
+    "capabilities": [
+      "plan"
+    ],
+    "cli": "runner",
+    "cost_class": "low",
+    "id": "tool",
+    "model": "sample",
+    "schema": 1,
+    "vendor": "vendor"
+  },
+  "audit-entry": {
+    "actor": "operator",
+    "at": 10,
+    "data": {
+      "type": "none"
+    },
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "kind": "recorded",
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "schema": 1,
+    "seq": 1,
+    "subject": "build"
+  },
+  "gate": {
+    "author": "operator",
+    "checker": "maintainer",
+    "lane": "build",
+    "required": "gates",
+    "schema": 1,
+    "tier": "high",
+    "verdict": "merge"
+  },
+  "handoff": {
+    "expires_at": 60,
+    "from_host": "local",
+    "nonce": "fedcba9876543210fedcba9876543210",
+    "rights": [
+      "read-status",
+      "deliver-message",
+      "work-in-own-branch"
+    ],
+    "schema": 1,
+    "scope": {
+      "branches": [
+        "topic/build"
+      ],
+      "paths": [
+        "crates/fleet-types"
+      ]
+    },
+    "task": "compile",
+    "to_host": "other"
+  },
+  "hold": {
+    "app_or_lane": "build",
+    "reason": {
+      "untrusted": true,
+      "value": "Operator hold"
+    },
+    "schema": 1,
+    "source": "manual",
+    "until": 60
+  },
+  "host-status": {
+    "expires_at": 60,
+    "generation": 1,
+    "guard": "open",
+    "health": "healthy",
+    "host": "local",
+    "issued_at": 10,
+    "lanes": {
+      "held": 0,
+      "running": 1,
+      "waiting": 0
+    },
+    "presence": [
+      {
+        "account_label": "local",
+        "beat_at": 12,
+        "host": "local",
+        "identity": "unknown",
+        "lane": "build",
+        "model": "sample",
+        "participant": "runner",
+        "schema": 1,
+        "state": "idle"
+      }
+    ],
+    "push_blocked": false,
+    "schema": 1,
+    "surviving_processes": 0
+  },
+  "lane": {
+    "agent": "tool",
+    "id": "build",
+    "last_output": 12,
+    "project": "sample",
+    "schema": 1,
+    "state": "waiting",
+    "stuck": false,
+    "tree_cpu_pct": 207.8,
+    "tree_rss_bytes": 1500,
+    "tries": 1,
+    "wait_reason": {
+      "untrusted": true,
+      "value": "Compilation in progress"
+    },
+    "waiting_on": [
+      "compile"
+    ]
+  },
+  "message": {
+    "body": {
+      "untrusted": true,
+      "value": "Build finished"
+    },
+    "created_at": 10,
+    "from": "compile",
+    "id": "fedcba9876543210fedcba9876543210",
+    "kind": "notice",
+    "schema": 1,
+    "thread": "0123456789abcdef0123456789abcdef",
+    "to": "build",
+    "ttl_secs": 86400
+  },
+  "plan": {
+    "area": "build",
+    "brief_path_label": "compile",
+    "id": "plan",
+    "order": 7,
+    "schema": 1,
+    "state": "queued"
+  },
+  "quota-meter": {
+    "account": "local",
+    "expires_at": 60,
+    "observed_at": 40,
+    "schema": 1,
+    "source": "manual",
+    "used_pct": 42.2,
+    "window": "5h"
+  },
+  "session": {
+    "account_label": "local",
+    "beat_at": 12,
+    "host": "local",
+    "identity": "unknown",
+    "lane": "build",
+    "model": "sample",
+    "participant": "runner",
+    "schema": 1,
+    "state": "idle"
+  }
+}

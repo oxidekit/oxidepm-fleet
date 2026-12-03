@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QuotaMeter",
+  "type": "object",
+  "properties": {
+    "account": {
+      "$ref": "#/$defs/Label"
+    },
+    "expires_at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "observed_at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "source": {
+      "$ref": "#/$defs/Label"
+    },
+    "used_pct": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Reading100"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "window": {
+      "$ref": "#/$defs/MeterWindow"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "account",
+    "window",
+    "observed_at",
+    "expires_at",
+    "source"
+  ],
+  "$defs": {
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "MeterWindow": {
+      "type": "string",
+      "enum": [
+        "5h",
+        "7d"
+      ]
+    },
+    "Reading100": {
+      "type": "number",
+      "maximum": 100,
+      "minimum": 0
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

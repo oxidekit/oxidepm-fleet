@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Handoff",
+  "type": "object",
+  "properties": {
+    "expires_at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "from_host": {
+      "$ref": "#/$defs/Label"
+    },
+    "nonce": {
+      "$ref": "#/$defs/Hex16"
+    },
+    "rights": {
+      "$ref": "#/$defs/HandoffRightList3"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "scope": {
+      "$ref": "#/$defs/HandoffScope"
+    },
+    "task": {
+      "$ref": "#/$defs/Label"
+    },
+    "to_host": {
+      "$ref": "#/$defs/Label"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task",
+    "from_host",
+    "to_host",
+    "scope",
+    "rights",
+    "expires_at",
+    "nonce"
+  ],
+  "$defs": {
+    "HandoffRight": {
+      "type": "string",
+      "enum": [
+        "read-status",
+        "deliver-message",
+        "work-in-own-branch"
+      ]
+    },
+    "HandoffRightList3": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/HandoffRight"
+      },
+      "maxItems": 3
+    },
+    "HandoffScope": {
+      "type": "object",
+      "properties": {
+        "branches": {
+          "$ref": "#/$defs/ScopePathList32"
+        },
+        "paths": {
+          "$ref": "#/$defs/ScopePathList64"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paths",
+        "branches"
+      ]
+    },
+    "Hex16": {
+      "type": "string",
+      "maxLength": 32,
+      "minLength": 32,
+      "pattern": "^[0-9a-f]+$"
+    },
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "ScopePath": {
+      "type": "string",
+      "maxLength": 256,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*$"
+    },
+    "ScopePathList32": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ScopePath"
+      },
+      "maxItems": 32
+    },
+    "ScopePathList64": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ScopePath"
+      },
+      "maxItems": 64
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

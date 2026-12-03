@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lane",
+  "type": "object",
+  "properties": {
+    "agent": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Label"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "id": {
+      "$ref": "#/$defs/Label"
+    },
+    "last_commit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Text64"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "last_output": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "project": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Label"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "state": {
+      "$ref": "#/$defs/LaneState"
+    },
+    "stuck": {
+      "type": "boolean"
+    },
+    "tree_cpu_pct": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Reading100000"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tree_rss_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "tries": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "verdict_url": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Text512"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "wait_reason": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Text256"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "waiting_on": {
+      "$ref": "#/$defs/LabelList64"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "state",
+    "tries",
+    "waiting_on",
+    "stuck"
+  ],
+  "$defs": {
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "LabelList64": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Label"
+      },
+      "maxItems": 64
+    },
+    "LaneState": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "building",
+        "running",
+        "waiting",
+        "held",
+        "stopped",
+        "done",
+        "failed",
+        "unknown"
+      ]
+    },
+    "Reading100000": {
+      "type": "number",
+      "maximum": 100000,
+      "minimum": 0
+    },
+    "Text256": {
+      "type": "object",
+      "properties": {
+        "untrusted": {
+          "const": true
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "untrusted"
+      ]
+    },
+    "Text512": {
+      "type": "object",
+      "properties": {
+        "untrusted": {
+          "const": true
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 512
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "untrusted"
+      ]
+    },
+    "Text64": {
+      "type": "object",
+      "properties": {
+        "untrusted": {
+          "const": true
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "untrusted"
+      ]
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

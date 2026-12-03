@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Message",
+  "type": "object",
+  "properties": {
+    "acked_at": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "body": {
+      "$ref": "#/$defs/Text4096"
+    },
+    "created_at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "from": {
+      "$ref": "#/$defs/Label"
+    },
+    "id": {
+      "$ref": "#/$defs/Hex16"
+    },
+    "kind": {
+      "$ref": "#/$defs/MessageKind"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "thread": {
+      "$ref": "#/$defs/Hex16"
+    },
+    "to": {
+      "$ref": "#/$defs/Label"
+    },
+    "ttl_secs": {
+      "$ref": "#/$defs/MessageTtl"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "thread",
+    "kind",
+    "from",
+    "to",
+    "body",
+    "created_at",
+    "ttl_secs"
+  ],
+  "$defs": {
+    "Hex16": {
+      "type": "string",
+      "maxLength": 32,
+      "minLength": 32,
+      "pattern": "^[0-9a-f]+$"
+    },
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "MessageKind": {
+      "type": "string",
+      "enum": [
+        "notice",
+        "request",
+        "answer",
+        "handoff-offer"
+      ]
+    },
+    "MessageTtl": {
+      "type": "integer",
+      "maximum": 604800,
+      "minimum": 1
+    },
+    "Text4096": {
+      "type": "object",
+      "properties": {
+        "untrusted": {
+          "const": true
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "untrusted"
+      ]
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

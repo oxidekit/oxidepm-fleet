@@ -46,6 +46,23 @@ class ContractTests(unittest.TestCase):
                 manifest[str(path.relative_to(ROOT / "contract"))],
             )
 
+    def test_local_records_against_their_schemas(self):
+        path = ROOT / "crates/fleet-types/tests/fixtures/records.json"
+        fixtures = json.loads(path.read_text())
+        schemas = {
+            path.name.removesuffix(".schema.json"): json.loads(path.read_text())
+            for path in (ROOT / "schemas").glob("*.schema.json")
+        }
+        self.assertEqual(set(fixtures), set(schemas))
+        for name, sample in sorted(fixtures.items()):
+            with self.subTest(schema=name):
+                schema = schemas[name]
+                Draft202012Validator.check_schema(schema)
+                check = Draft202012Validator(schema, registry=Registry())
+                check.validate(sample)
+                self.assertFalse(check.is_valid({**sample, "schema": 2}))
+                self.assertFalse(check.is_valid({**sample, "extra": None}))
+
     def test_wire_fixtures(self):
         fixture_dir = ROOT / "contract/fixtures"
         fixtures = {path.stem: json.loads(path.read_text()) for path in fixture_dir.glob("*.json")}

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan",
+  "type": "object",
+  "properties": {
+    "area": {
+      "$ref": "#/$defs/Label"
+    },
+    "brief_path_label": {
+      "$ref": "#/$defs/Label"
+    },
+    "id": {
+      "$ref": "#/$defs/Label"
+    },
+    "order": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "state": {
+      "$ref": "#/$defs/PlanState"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "area",
+    "state",
+    "order",
+    "brief_path_label"
+  ],
+  "$defs": {
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "PlanState": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "active",
+        "blocked",
+        "done"
+      ]
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

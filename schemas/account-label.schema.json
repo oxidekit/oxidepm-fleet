@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AccountLabel",
+  "type": "object",
+  "properties": {
+    "label": {
+      "$ref": "#/$defs/Label"
+    },
+    "owner": {
+      "$ref": "#/$defs/Label"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "label",
+    "owner"
+  ],
+  "$defs": {
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

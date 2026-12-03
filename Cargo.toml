@@ -22,3 +22,15 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = "warn"
+
+[workspace.dependencies]
+hex = "0.4"
+regex = "1.12"
+rusqlite = { version = "0.41", default-features = false, features = ["bundled", "fallible_uint"] }
+rustix = { version = "1.1", features = ["fs", "process"] }
+schemars = "=0.9.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3.27"
+thiserror = "2"

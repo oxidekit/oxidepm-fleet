@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HostStatus",
+  "type": "object",
+  "properties": {
+    "expires_at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "generation": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "guard": {
+      "$ref": "#/$defs/GuardState"
+    },
+    "health": {
+      "$ref": "#/$defs/Health"
+    },
+    "host": {
+      "$ref": "#/$defs/Label"
+    },
+    "issued_at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "lanes": {
+      "$ref": "#/$defs/LaneCounts"
+    },
+    "presence": {
+      "$ref": "#/$defs/SessionList256"
+    },
+    "push_blocked": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "surviving_processes": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "host",
+    "lanes",
+    "presence",
+    "health",
+    "guard",
+    "surviving_processes",
+    "generation",
+    "issued_at",
+    "expires_at"
+  ],
+  "$defs": {
+    "Activity": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "busy",
+        "waiting_input",
+        "unknown"
+      ]
+    },
+    "GuardState": {
+      "type": "string",
+      "enum": [
+        "open",
+        "held",
+        "unknown"
+      ]
+    },
+    "Health": {
+      "type": "string",
+      "enum": [
+        "healthy",
+        "degraded",
+        "down",
+        "unknown"
+      ]
+    },
+    "IdentityResult": {
+      "type": "string",
+      "enum": [
+        "match",
+        "mismatch",
+        "unknown"
+      ]
+    },
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "LaneCounts": {
+      "type": "object",
+      "properties": {
+        "held": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "running": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "waiting": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "running",
+        "waiting",
+        "held"
+      ]
+    },
+    "Session": {
+      "type": "object",
+      "properties": {
+        "account_label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "beat_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "host": {
+          "$ref": "#/$defs/Label"
+        },
+        "identity": {
+          "$ref": "#/$defs/IdentityResult"
+        },
+        "identity_checked_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "lane": {
+          "$ref": "#/$defs/Label"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "participant": {
+          "$ref": "#/$defs/Label"
+        },
+        "schema": {
+          "$ref": "#/$defs/Version"
+        },
+        "state": {
+          "$ref": "#/$defs/Activity"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "host",
+        "lane",
+        "participant",
+        "state",
+        "identity"
+      ]
+    },
+    "SessionList256": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Session"
+      },
+      "maxItems": 256
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hold",
+  "type": "object",
+  "properties": {
+    "app_or_lane": {
+      "$ref": "#/$defs/Label"
+    },
+    "reason": {
+      "$ref": "#/$defs/Text256"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "source": {
+      "$ref": "#/$defs/Label"
+    },
+    "until": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "app_or_lane",
+    "reason",
+    "source"
+  ],
+  "$defs": {
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "Text256": {
+      "type": "object",
+      "properties": {
+        "untrusted": {
+          "const": true
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "untrusted"
+      ]
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

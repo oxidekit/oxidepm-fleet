@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gate",
+  "type": "object",
+  "properties": {
+    "author": {
+      "$ref": "#/$defs/Label"
+    },
+    "checker": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Label"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lane": {
+      "$ref": "#/$defs/Label"
+    },
+    "required": {
+      "$ref": "#/$defs/RequiredGate"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "tier": {
+      "$ref": "#/$defs/Tier"
+    },
+    "verdict": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Verdict"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "lane",
+    "tier",
+    "required",
+    "author"
+  ],
+  "$defs": {
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "RequiredGate": {
+      "type": "string",
+      "enum": [
+        "none",
+        "gates",
+        "one-review",
+        "extra"
+      ]
+    },
+    "Tier": {
+      "type": "string",
+      "enum": [
+        "low",
+        "high"
+      ]
+    },
+    "Verdict": {
+      "type": "string",
+      "enum": [
+        "merge",
+        "hold"
+      ]
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}

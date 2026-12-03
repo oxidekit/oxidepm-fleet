@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuditEntry",
+  "type": "object",
+  "properties": {
+    "actor": {
+      "$ref": "#/$defs/Label"
+    },
+    "at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "data": {
+      "$ref": "#/$defs/AuditData"
+    },
+    "hash": {
+      "$ref": "#/$defs/Hex32"
+    },
+    "kind": {
+      "$ref": "#/$defs/AuditKind"
+    },
+    "prev_hash": {
+      "$ref": "#/$defs/Hex32"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "seq": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "subject": {
+      "$ref": "#/$defs/Label"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "seq",
+    "at",
+    "actor",
+    "kind",
+    "subject",
+    "data",
+    "prev_hash",
+    "hash"
+  ],
+  "$defs": {
+    "AuditData": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "none"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "AuditKind": {
+      "type": "string",
+      "enum": [
+        "recorded"
+      ]
+    },
+    "Hex32": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]+$"
+    },
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}
