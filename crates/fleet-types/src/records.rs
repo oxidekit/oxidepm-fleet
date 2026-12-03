@@ -290,12 +290,31 @@ pub struct Handoff {
     pub nonce: Hex<16>,
 }
 
-labels!(AuditKind { Recorded });
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum AuditKind {
+    Recorded,
+    #[serde(rename = "msg.sent")]
+    MessageSent,
+    #[serde(rename = "msg.delivered")]
+    MessageDelivered,
+    #[serde(rename = "msg.retried")]
+    MessageRetried,
+    #[serde(rename = "msg.acked")]
+    MessageAcknowledged,
+    #[serde(rename = "msg.expired")]
+    MessageExpired,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AuditData {
     None,
+    Mailbox {
+        from: Label,
+        to: Label,
+        body_bytes: u32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

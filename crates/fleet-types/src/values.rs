@@ -100,6 +100,14 @@ impl Label {
     }
 }
 
+impl std::str::FromStr for Label {
+    type Err = ValidationError;
+
+    fn from_str(value: &str) -> ValidationResult<Self> {
+        Self::new(value)
+    }
+}
+
 impl TryFrom<String> for Label {
     type Error = ValidationError;
 
@@ -171,8 +179,60 @@ impl<const MAX: usize> Text<MAX> {
         }))
     }
 
+    pub fn from_terminal_input(value: impl AsRef<str>) -> ValidationResult<Self> {
+        let value = value.as_ref();
+        reject_secret_like(value)?;
+        if value.len() > MAX {
+            return Err(ValidationError::Size);
+        }
+
+        let mut characters = value.chars().peekable();
+        let mut clean = String::with_capacity(value.len());
+        while let Some(character) = characters.next() {
+            match character {
+                '\x1b' => match characters.peek() {
+                    Some('[') => {
+                        characters.next();
+                        discard_csi(&mut characters);
+                    }
+                    Some(']' | 'P' | 'X' | '^' | '_') => {
+                        characters.next();
+                        discard_control_string(&mut characters);
+                    }
+                    Some(' '..='~') => {
+                        while characters.next_if(|c| (' '..='/').contains(c)).is_some() {}
+                        characters.next_if(|c| ('0'..='~').contains(c));
+                    }
+                    _ => (),
+                },
+                '\u{009b}' => discard_csi(&mut characters),
+                '\u{0090}' | '\u{0098}' | '\u{009d}'..='\u{009f}' => {
+                    discard_control_string(&mut characters);
+                }
+                safe if display_character(safe) => clean.push(safe),
+                _ => (),
+            }
+        }
+        Self::new(clean)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0.value
+    }
+}
+
+fn discard_csi(characters: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    while characters.next_if(|c| (' '..='?').contains(c)).is_some() {}
+    characters.next_if(|c| ('@'..='~').contains(c));
+}
+
+fn discard_control_string(characters: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    while let Some(character) = characters.next_if(|c| *c != '\n') {
+        if matches!(character, '\u{0007}' | '\u{009c}')
+            || (character == '\x1b' && characters.next_if_eq(&'\\').is_some())
+        {
+            return;
+        }
     }
 }
 

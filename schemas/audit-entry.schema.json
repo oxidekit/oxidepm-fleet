@@ -62,13 +62,45 @@
           "required": [
             "type"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "mailbox"
+            },
+            "body_bytes": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "from": {
+              "$ref": "#/$defs/Label"
+            },
+            "to": {
+              "$ref": "#/$defs/Label"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "from",
+            "to",
+            "body_bytes"
+          ]
         }
       ]
     },
     "AuditKind": {
       "type": "string",
       "enum": [
-        "recorded"
+        "recorded",
+        "msg.sent",
+        "msg.delivered",
+        "msg.retried",
+        "msg.acked",
+        "msg.expired"
       ]
     },
     "Hex32": {

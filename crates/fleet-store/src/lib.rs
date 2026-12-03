@@ -1,6 +1,8 @@
 include!("../../../platform.rs");
 
 mod audit;
+mod mailbox;
+pub use mailbox::{Delivery, DeliveryState, SendMessage};
 pub mod private;
 
 use std::io;
@@ -18,7 +20,10 @@ const SIDECARS: [&str; 3] = [
     "fleet.sqlite3-shm",
     "fleet.sqlite3-journal",
 ];
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001-audit.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001-audit.sql"),
+    include_str!("../migrations/002-mailbox.sql"),
+];
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StoreSettings {
@@ -33,12 +38,18 @@ pub enum StoreError {
     Database(#[from] rusqlite::Error),
     #[error("unsupported Fleet database version {version}")]
     NewerSchema { version: i64 },
+    #[error("Fleet state needs a schema migration")]
+    NeedsMigration,
     #[error("database journal mode is unavailable")]
     NoWal,
     #[error("invalid audit record at sequence {seq}")]
     BadAudit { seq: u64 },
     #[error("Fleet record is invalid")]
     InvalidRecord,
+    #[error("message unavailable for this recipient")]
+    MessageUnavailable,
+    #[error("could not create a message identifier")]
+    MessageId,
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;
@@ -49,6 +60,25 @@ pub struct Store {
 }
 
 impl Store {
+    pub fn open_read_only(root: &Path) -> Result<Self> {
+        let directory = PrivateDir::open(root)?;
+        check_sidecars(&directory)?;
+        directory.check_file(DATABASE)?;
+        let connection = Connection::open_with_flags(
+            directory.path().join(DATABASE),
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        connection.pragma_update(None, "trusted_schema", false)?;
+        if migration_start(&connection)? != MIGRATIONS.len() {
+            return Err(StoreError::NeedsMigration);
+        }
+        Ok(Self {
+            connection,
+            settings: StoreSettings::default(),
+        })
+    }
+
     pub fn open(root: &Path, settings: StoreSettings) -> Result<Self> {
         let directory = PrivateDir::create(root)?;
         let _lock = directory.lock(".store.lock")?;
