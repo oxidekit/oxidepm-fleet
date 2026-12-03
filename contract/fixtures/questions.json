@@ -1,0 +1,22 @@
+{
+  "valid": [
+    {
+      "status": "ok",
+      "stale_since": "2026-01-01T00:00:00Z",
+      "data": {
+        "questions": [],
+        "skipped": 0
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "status": "ok",
+      "stale_since": "yesterday",
+      "data": {
+        "questions": [],
+        "skipped": 0
+      }
+    }
+  ]
+}

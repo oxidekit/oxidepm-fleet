@@ -1,0 +1,4 @@
+/target/
+/_preview/
+/.venv/
+__pycache__/

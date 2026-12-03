@@ -1,0 +1,24 @@
+[workspace]
+members = [
+    "crates/fleet-types",
+    "crates/fleet-store",
+    "crates/fleet-client",
+    "crates/fleetd",
+    "crates/fleet",
+    "crates/fleet-web",
+    "crates/fleet-fed",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+license = "LicenseRef-FSL-1.1-ALv2"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

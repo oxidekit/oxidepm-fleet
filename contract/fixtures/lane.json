@@ -1,0 +1,14 @@
+{
+  "valid": [
+    {
+      "schema": 1,
+      "name": "build"
+    }
+  ],
+  "invalid": [
+    {
+      "schema": 2,
+      "name": "build"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "valid": [
+    [
+      {
+        "id": "queue",
+        "kind": "sample",
+        "severity": "warning",
+        "label": "Queue length",
+        "value": 4,
+        "evidence_ids": [],
+        "first_seen": 10,
+        "last_seen": 11
+      }
+    ]
+  ],
+  "invalid": [
+    [
+      {}
+    ]
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "valid": [
+    {
+      "status": "unavailable",
+      "stale_since": null,
+      "data": {
+        "items": []
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "status": "unavailable",
+      "stale_since": null,
+      "data": {
+        "items": {}
+      }
+    }
+  ]
+}

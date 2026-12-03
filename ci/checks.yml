@@ -1,0 +1,44 @@
+name: Fleet checks
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.94"
+      - name: Prepare check dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fleet-python"
+          "$RUNNER_TEMP/fleet-python/bin/python" -m pip install -r scripts/requirements.txt
+          echo "FLEET_PYTHON=$RUNNER_TEMP/fleet-python/bin/python" >> "$GITHUB_ENV"
+          cargo +stable install --locked cargo-deny
+          cargo +stable deny fetch
+          cargo +1.94 fetch --locked
+      - name: Run Fleet gates
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          FLEET_GATE_ROOT: ${{ runner.temp }}
+          FLEET_REQUIRE_DENY: "1"
+          FLEET_EXPECTED_AUTHOR: ${{ vars.FLEET_EXPECTED_AUTHOR }}
+        run: |
+          base="${PR_BASE:-$PUSH_BASE}"
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base=$(git rev-list --max-parents=0 HEAD)
+          fi
+          scripts/gates.sh "$base..HEAD"

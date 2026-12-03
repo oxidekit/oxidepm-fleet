@@ -1,0 +1,20 @@
+{
+  "valid": [
+    {
+      "id": "fixture",
+      "answer": "yes",
+      "kind": "option",
+      "actor": "operator",
+      "at": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "invalid": [
+    {
+      "id": "",
+      "answer": "yes",
+      "kind": "option",
+      "actor": "operator",
+      "at": "2026-01-01T00:00:00Z"
+    }
+  ]
+}

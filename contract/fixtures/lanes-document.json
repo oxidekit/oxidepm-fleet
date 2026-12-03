@@ -1,0 +1,111 @@
+{
+  "valid": [
+    {
+      "schema": 1,
+      "generated_at": "2026-01-01T00:00:00Z",
+      "lanes": [],
+      "edges": [],
+      "sources": {
+        "daemon": "ok",
+        "lanes": {
+          "status": "missing",
+          "files": 0,
+          "rejected": 0,
+          "redacted_keys": 0
+        }
+      }
+    },
+    {
+      "schema": 1,
+      "generated_at": "2026-01-01T00:00:00Z",
+      "lanes": [
+        {
+          "id": 1,
+          "name": "build",
+          "project": "sample",
+          "agent": null,
+          "state": "waiting",
+          "tries": 0,
+          "waits_on": [
+            "compile"
+          ],
+          "wait_reason": "Compile is still running",
+          "hold_until": null,
+          "last_output_secs": null,
+          "tree": null,
+          "stuck": false,
+          "last_commit": null,
+          "verdict": null,
+          "stale_since": null
+        }
+      ],
+      "edges": [
+        {
+          "from": "build",
+          "to": "compile"
+        }
+      ],
+      "sources": {
+        "daemon": "ok",
+        "lanes": {
+          "status": "missing",
+          "files": 0,
+          "rejected": 0,
+          "redacted_keys": 0
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "schema": 2,
+      "generated_at": "2026-01-01T00:00:00Z",
+      "lanes": [],
+      "edges": [],
+      "sources": {
+        "daemon": "ok",
+        "lanes": {
+          "status": "missing",
+          "files": 0,
+          "rejected": 0,
+          "redacted_keys": 0
+        }
+      }
+    },
+    {
+      "schema": 1,
+      "generated_at": "2026-01-01T00:00:00Z",
+      "lanes": [
+        {
+          "id": 1,
+          "name": "build",
+          "project": "sample",
+          "agent": null,
+          "state": "waiting",
+          "tries": 0,
+          "waits_on": [
+            "compile"
+          ],
+          "wait_reason": null,
+          "hold_until": null,
+          "last_output_secs": null,
+          "tree": null,
+          "stuck": false,
+          "last_commit": null,
+          "verdict": null,
+          "stale_since": null
+        }
+      ],
+      "edges": [],
+      "sources": {
+        "daemon": "ok",
+        "lanes": {
+          "status": "missing",
+          "files": 0,
+          "rejected": 0,
+          "redacted_keys": 0
+        }
+      }
+    }
+  ]
+}

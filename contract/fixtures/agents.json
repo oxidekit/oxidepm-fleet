@@ -1,0 +1,14 @@
+{
+  "valid": [
+    {
+      "slots": [],
+      "resets": []
+    }
+  ],
+  "invalid": [
+    {
+      "slots": {},
+      "resets": []
+    }
+  ]
+}

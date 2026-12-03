@@ -1,0 +1,3 @@
+/LICENSE.md -text
+/contract/LICENSE-APACHE -text
+/contract/schemas/*.json -text
