@@ -1,5 +1,6 @@
 include!("../../../platform.rs");
 
+pub mod approvals;
 pub mod areas;
 pub mod gate;
 pub mod holds;

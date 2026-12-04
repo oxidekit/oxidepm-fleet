@@ -65,6 +65,16 @@ impl Store {
         now: u64,
         limits: MailboxLimits,
     ) -> Result<MessageId> {
+        self.send_and_record(input, now, limits, |_| Ok(()))
+    }
+
+    pub(super) fn send_and_record(
+        &mut self,
+        input: SendMessage<impl Into<LaneId>>,
+        now: u64,
+        limits: MailboxLimits,
+        record: impl FnOnce(&Transaction<'_>) -> Result<()>,
+    ) -> Result<MessageId> {
         let mut random = [0; 16];
         getrandom::fill(&mut random).map_err(|_| StoreError::MessageId)?;
         let id = MessageId::new(random);
@@ -125,6 +135,7 @@ impl Store {
         )?;
         log(&tx, &message, &message.from, AuditKind::MessageSent, now)?;
         mailbox_limits::enforce_inbox(&tx, &message.to, now, limits)?;
+        record(&tx)?;
         tx.commit()?;
         Ok(id)
     }

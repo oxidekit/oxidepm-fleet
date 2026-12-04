@@ -1,6 +1,7 @@
 include!("../../../platform.rs");
 
 pub mod export;
+pub mod handoff;
 pub mod registry;
 pub mod sign;
 
@@ -33,6 +34,8 @@ pub enum Error {
     Time,
     #[error("no Fleet status snapshot has been prepared")]
     MissingExport,
+    #[error("hand-off exceeds the permitted scope")]
+    Scope,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

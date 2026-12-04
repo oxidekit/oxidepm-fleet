@@ -2,6 +2,7 @@ include!("../../../platform.rs");
 
 mod federation;
 mod gate;
+mod handoff;
 mod hold;
 mod mailbox;
 mod presence;
@@ -36,6 +37,11 @@ enum Command {
     Hosts {
         #[command(subcommand)]
         command: federation::HostsCommand,
+    },
+    /// Offer or approve scoped work between enrolled hosts.
+    Handoff {
+        #[command(subcommand)]
+        command: handoff::HandoffCommand,
     },
     /// Send, acknowledge or show a local message.
     Msg {
@@ -109,6 +115,7 @@ impl Command {
             Self::Msg { command } => command.access(),
             Self::Sessions { .. } | Self::Watch(_) | Self::Web(_) | Self::Export => Access::Read,
             Self::Hosts { command } => command.access(),
+            Self::Handoff { command } => command.access(),
             Self::Identity { command } => command.access(),
             Self::Hold { command } => command.access(),
             Self::Gate { command } => command.access(),
@@ -132,6 +139,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
             fleet_fed::export::emit(&home, now, output).map_err(Into::into)
         }
         Command::Hosts { command } => federation::run(command, &root, now, output),
+        Command::Handoff { command } => handoff::run(command, &root, now, output),
         Command::Web(args) => web::run(args, &root, output).map_err(Into::into),
         Command::Sessions { json } => {
             return presence::sessions(&open_store(&root, access)?, now, json, output);

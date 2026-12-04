@@ -415,6 +415,16 @@ pub enum AuditKind {
     GateAssessed,
     #[serde(rename = "gate.verdict")]
     GateVerdict,
+    #[serde(rename = "handoff.offered")]
+    HandoffOffered,
+    #[serde(rename = "handoff.received")]
+    HandoffReceived,
+    #[serde(rename = "handoff.requested")]
+    HandoffRequested,
+    #[serde(rename = "handoff.granted")]
+    HandoffGranted,
+    #[serde(rename = "handoff.revoked")]
+    HandoffRevoked,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -456,6 +466,10 @@ pub enum AuditData {
         lane: Label,
         participant: Label,
         identity: IdentityResult,
+    },
+    Handoff {
+        peer: Label,
+        digest: AuditHash,
     },
     Mailbox {
         from: Label,

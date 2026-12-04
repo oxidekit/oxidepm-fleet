@@ -347,7 +347,7 @@ pub(super) fn thread(
     Ok(())
 }
 
-fn refresh_inbox(root: &Path, store: &Store, recipient: &LaneId) {
+pub(super) fn refresh_inbox(root: &Path, store: &Store, recipient: &LaneId) {
     if let Err(error) = delivery::publish_inbox(root, store, recipient) {
         eprintln!("Fleet inbox file: {error}");
     }

@@ -284,6 +284,27 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "handoff"
+            },
+            "digest": {
+              "$ref": "#/$defs/Hex32"
+            },
+            "peer": {
+              "$ref": "#/$defs/Label"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "peer",
+            "digest"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "mailbox"
             },
             "body_bytes": {
@@ -331,7 +352,12 @@
         "thread.paused",
         "thread.resumed",
         "gate.assessed",
-        "gate.verdict"
+        "gate.verdict",
+        "handoff.offered",
+        "handoff.received",
+        "handoff.requested",
+        "handoff.granted",
+        "handoff.revoked"
       ]
     },
     "Hex32": {

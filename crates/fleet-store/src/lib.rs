@@ -3,6 +3,8 @@ include!("../../../platform.rs");
 mod audit;
 mod gates;
 pub use gates::Sampling;
+mod handoffs;
+pub use handoffs::{HandoffChange, HandoffRecord, HandoffState, StoredHandoff};
 mod holds;
 pub use holds::RoutingInputs;
 mod mailbox;
@@ -44,6 +46,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/007-gates.sql"),
     include_str!("../migrations/008-train.sql"),
     include_str!("../migrations/009-thread-delivery.sql"),
+    include_str!("../migrations/010-handoffs.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -85,6 +88,8 @@ pub enum StoreError {
     GateChecks,
     #[error("independent checkers must be distinct and differ from the author")]
     GateIndependence,
+    #[error("hand-off is unavailable in its current state")]
+    HandoffUnavailable,
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;

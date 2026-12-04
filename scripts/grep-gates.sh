@@ -17,3 +17,5 @@ check_absent '(process::(Command|Stdio)|Command::new|\.spawn\()' crates/fleetd/s
 check_absent 'git[[:space:]]+(push|merge|tag|update-ref|fetch)([[:space:]]|$)|(^|[^[:alnum:]_])(Command|spawn|execve)([^[:alnum:]_]|$)' crates/fleetd/src/train
 check_absent '(/dev/(tty|pts)|stdout\(|stderr\(|print(ln)?!|(^|[^[:alnum:]_])(tmux|fork|execve|Command|Stdio|spawn)([^[:alnum:]_]|$))' crates/fleetd/src/mailbox/delivery.rs
 check_absent '(session_id|api_key|access_token|refresh_token|Authorization|Command::new|process::Command)' crates/fleet-fed/src/export.rs
+check_absent '(session_id|api_key|access_token|refresh_token|Authorization|Command::new|process::Command)' crates/fleet-fed/src/handoff
+check_absent 'approval\.decide|agent\.sock' crates/fleetd/src/approvals.rs
