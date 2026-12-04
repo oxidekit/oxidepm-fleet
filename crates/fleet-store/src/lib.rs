@@ -2,7 +2,9 @@ include!("../../../platform.rs");
 
 mod audit;
 mod mailbox;
+mod observations;
 pub use mailbox::{Delivery, DeliveryState, SendMessage};
+pub use observations::{Observation, ObservationTiming};
 pub mod private;
 
 use std::io;
@@ -23,6 +25,7 @@ const SIDECARS: [&str; 3] = [
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001-audit.sql"),
     include_str!("../migrations/002-mailbox.sql"),
+    include_str!("../migrations/003-observations.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]

@@ -24,6 +24,7 @@ unsafe_code = "forbid"
 all = "warn"
 
 [workspace.dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 hex = "0.4"
 regex = "1.12"
 rusqlite = { version = "0.41", default-features = false, features = ["bundled", "fallible_uint"] }

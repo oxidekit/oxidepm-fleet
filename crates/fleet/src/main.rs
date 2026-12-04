@@ -29,6 +29,11 @@ enum Command {
         #[command(subcommand)]
         command: MessageCommand,
     },
+    /// Import a lane document from a local fixture.
+    Observe {
+        #[arg(long)]
+        fixture: PathBuf,
+    },
     /// Publish activity for a configured local participant.
     Beat(presence::BeatArgs),
     /// Read and mark pending messages delivered for a recipient.
@@ -53,7 +58,7 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
-            Self::Inbox { .. } | Self::Beat(_) => Access::Write,
+            Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } => Access::Write,
         }
     }
 }
@@ -86,6 +91,17 @@ fn run(command: Command) -> Result<(), Box<dyn std::error::Error>> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let output = io::stdout().lock();
     match command {
+        Command::Observe { fixture } => {
+            let source = fleet_client::FixtureSource::new(fixture, None);
+            let mut store = open_store(&root, access)?;
+            let poll = std::num::NonZeroU64::new(30).expect("positive interval");
+            let timing = fleet_store::ObservationTiming::for_poll(poll);
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?
+                .block_on(fleet_client::observe_once(&source, &mut store, now, timing))?;
+            Ok(())
+        }
         Command::Beat(args) => presence::beat(args, &root, now, output),
         Command::Msg { command } => {
             mailbox::message(command, &mut open_store(&root, access)?, now, output)

@@ -3,8 +3,12 @@ import hashlib
 import json
 import os
 import subprocess
+import tempfile
+import sys
 import re
 import unittest
+
+from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry
@@ -69,8 +73,30 @@ class ContractTests(unittest.TestCase):
                 Draft202012Validator.check_schema(schema)
                 check = Draft202012Validator(schema, registry=Registry())
                 check.validate(sample)
-                self.assertFalse(check.is_valid({**sample, "schema": 2}))
+                if name != "lane":
+                    self.assertFalse(check.is_valid({**sample, "schema": 2}))
+                else:
+                    self.assertNotIn("schema", sample)
                 self.assertFalse(check.is_valid({**sample, "extra": None}))
+
+    def test_records_only_view_fixture_data(self):
+        fixture = json.loads((ROOT / "contract/fixtures/lanes-document.json").read_text())
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            snapshot = root / "input.json"
+            frames = root / "input.jsonl"
+            output = root / "fixtures"
+            snapshot.write_text(json.dumps(fixture["valid"][1]))
+            frames.write_text("\n".join(json.dumps({
+                "type": "event", "seq": seq, "data": {"unused": "fixture-canary"},
+            }) for seq in range(21)))
+            subprocess.run((ROOT / "scripts/record-view-fixtures.sh", snapshot, frames, output),
+                           env={**os.environ, "FLEET_PYTHON": sys.executable}, check=True)
+            self.assertEqual(output.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((output / "snapshot.json").stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads((output / "snapshot.json").read_text()), fixture["valid"][1])
+            self.assertEqual([json.loads(line) for line in (output / "events.jsonl").read_text().splitlines()],
+                             [{"type": "event", "seq": seq} for seq in range(20)])
 
     def test_wire_fixtures(self):
         fixture_dir = ROOT / "contract/fixtures"
