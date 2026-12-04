@@ -1,6 +1,7 @@
 include!("../../../platform.rs");
 
 mod mailbox;
+mod presence;
 
 use std::env;
 use std::io;
@@ -28,6 +29,8 @@ enum Command {
         #[command(subcommand)]
         command: MessageCommand,
     },
+    /// Publish activity for a configured local participant.
+    Beat(presence::BeatArgs),
     /// Read and mark pending messages delivered for a recipient.
     Inbox {
         recipient: Label,
@@ -50,7 +53,7 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
-            Self::Inbox { .. } => Access::Write,
+            Self::Inbox { .. } | Self::Beat(_) => Access::Write,
         }
     }
 }
@@ -79,21 +82,21 @@ fn fleet_home() -> io::Result<PathBuf> {
 
 fn run(command: Command) -> Result<(), Box<dyn std::error::Error>> {
     let root = fleet_home()?;
-    let mut store = match command.access() {
-        Access::Read => Store::open_read_only(&root)?,
-        Access::Write => Store::open(&root, StoreSettings::default())?,
-    };
+    let access = command.access();
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let output = io::stdout().lock();
     match command {
-        Command::Msg { command } => mailbox::message(command, &mut store, now, output),
+        Command::Beat(args) => presence::beat(args, &root, now, output),
+        Command::Msg { command } => {
+            mailbox::message(command, &mut open_store(&root, access)?, now, output)
+        }
         Command::Inbox {
             recipient,
             json,
             all,
             limit,
         } => mailbox::inbox(
-            &mut store,
+            &mut open_store(&root, access)?,
             &recipient,
             now,
             json,
@@ -101,6 +104,13 @@ fn run(command: Command) -> Result<(), Box<dyn std::error::Error>> {
             usize::from(limit),
             output,
         ),
+    }
+}
+
+fn open_store(root: &std::path::Path, access: Access) -> fleet_store::Result<Store> {
+    match access {
+        Access::Read => Store::open_read_only(root),
+        Access::Write => Store::open(root, StoreSettings::default()),
     }
 }
 
@@ -137,7 +147,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mailbox_commands_have_local_access_classes() {
+    fn commands_have_local_access_classes() {
         let id = "0123456789abcdef0123456789abcdef";
         let cases = [
             (
@@ -149,6 +159,21 @@ mod tests {
                 Access::Write,
             ),
             (vec!["fleet", "inbox", "operator"], Access::Write),
+            (
+                vec![
+                    "fleet",
+                    "beat",
+                    "--host",
+                    "local",
+                    "--lane",
+                    "build",
+                    "--participant",
+                    "runner",
+                    "--state",
+                    "busy",
+                ],
+                Access::Write,
+            ),
             (
                 vec![
                     "fleet", "msg", "send", "--from", "runner", "--to", "operator", "--kind",

@@ -233,6 +233,21 @@ pub struct Message {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct Heartbeat {
+    pub schema: Version,
+    pub host: Label,
+    pub lane: Label,
+    pub participant: Label,
+    pub state: Activity,
+    pub model: Option<Label>,
+    pub workflow: Option<Label>,
+    pub workflow_started_at: Option<u64>,
+    pub seq: std::num::NonZeroU64,
+    pub at: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Session {
     pub schema: Version,
     pub host: Label,
@@ -331,7 +346,7 @@ pub struct AuditEntry {
     pub hash: AuditHash,
 }
 
-pub fn record_schemas() -> [(&'static str, Schema); 12] {
+pub fn record_schemas() -> [(&'static str, Schema); 13] {
     [
         ("lane", schemars::schema_for!(Lane)),
         ("agent", schemars::schema_for!(Agent)),
@@ -342,6 +357,7 @@ pub fn record_schemas() -> [(&'static str, Schema); 12] {
         ("plan", schemars::schema_for!(Plan)),
         ("message", schemars::schema_for!(Message)),
         ("session", schemars::schema_for!(Session)),
+        ("heartbeat", schemars::schema_for!(Heartbeat)),
         ("host-status", schemars::schema_for!(HostStatus)),
         ("handoff", schemars::schema_for!(Handoff)),
         ("audit-entry", schemars::schema_for!(AuditEntry)),

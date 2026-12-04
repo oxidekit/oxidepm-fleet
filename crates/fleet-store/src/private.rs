@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
 use std::fs::{DirBuilder, File};
-use std::io;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -70,7 +70,7 @@ impl PrivateDir {
     }
 
     // Closing a fresh descriptor for a live SQLite file can release process-owned locks.
-    pub(crate) fn check_file(&self, name: &str) -> io::Result<()> {
+    pub fn check_file(&self, name: &str) -> io::Result<()> {
         check_name(name)?;
         let metadata = statat(&self.handle, name, AtFlags::SYMLINK_NOFOLLOW)?;
         check_private_file(
@@ -96,6 +96,27 @@ impl PrivateDir {
             metadata.mode(),
         )?;
         Ok(file)
+    }
+
+    pub fn replace(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
+        match self.check_file(name) {
+            Ok(()) => (),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error),
+        }
+        let mut temporary = tempfile::Builder::new()
+            .prefix(".fleet-")
+            .permissions(std::fs::Permissions::from_mode(0o600))
+            .tempfile_in(&self.path)?;
+        temporary
+            .as_file()
+            .set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        temporary.write_all(bytes)?;
+        temporary.as_file().sync_all()?;
+        temporary
+            .persist(self.path.join(name))
+            .map_err(|error| error.error)?;
+        self.handle.sync_all()
     }
 
     pub fn lock(&self, name: &str) -> io::Result<File> {

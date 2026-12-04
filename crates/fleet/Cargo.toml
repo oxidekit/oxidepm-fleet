@@ -12,7 +12,11 @@ workspace = true
 [dependencies]
 clap.workspace = true
 fleet-store = { path = "../fleet-store" }
+fleetd = { path = "../fleetd" }
 fleet-types = { path = "../fleet-types" }
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

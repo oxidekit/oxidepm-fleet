@@ -48,6 +48,7 @@ fn public_records_round_trip_and_match_their_schemas() {
     round_trip::<Handoff>("handoff", samples["handoff"].clone());
     round_trip::<AuditEntry>("audit-entry", samples["audit-entry"].clone());
     round_trip::<Session>("session", samples["session"].clone());
+    round_trip::<Heartbeat>("heartbeat", samples["heartbeat"].clone());
 }
 
 #[test]

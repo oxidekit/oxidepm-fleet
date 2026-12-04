@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Heartbeat",
+  "type": "object",
+  "properties": {
+    "at": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "host": {
+      "$ref": "#/$defs/Label"
+    },
+    "lane": {
+      "$ref": "#/$defs/Label"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Label"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "participant": {
+      "$ref": "#/$defs/Label"
+    },
+    "schema": {
+      "$ref": "#/$defs/Version"
+    },
+    "seq": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 1
+    },
+    "state": {
+      "$ref": "#/$defs/Activity"
+    },
+    "workflow": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Label"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "workflow_started_at": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "host",
+    "lane",
+    "participant",
+    "state",
+    "seq",
+    "at"
+  ],
+  "$defs": {
+    "Activity": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "busy",
+        "waiting_input",
+        "unknown"
+      ]
+    },
+    "Label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "Version": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}
