@@ -410,6 +410,7 @@ dependencies = [
 name = "fleetd"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "clap",
  "fleet-store",
  "fleet-types",

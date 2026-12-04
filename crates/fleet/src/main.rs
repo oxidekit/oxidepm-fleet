@@ -1,5 +1,6 @@
 include!("../../../platform.rs");
 
+mod hold;
 mod mailbox;
 mod presence;
 mod route;
@@ -38,6 +39,11 @@ enum Command {
     },
     /// Publish activity for a configured local participant.
     Beat(presence::BeatArgs),
+    /// View holds or request a confirmed hold change.
+    Hold {
+        #[command(subcommand)]
+        command: hold::HoldCommand,
+    },
     /// Show the local session registry.
     Sessions {
         #[arg(long)]
@@ -72,6 +78,7 @@ impl Command {
             Self::Msg { command } => command.access(),
             Self::Sessions { .. } => Access::Read,
             Self::Identity { command } => command.access(),
+            Self::Hold { command } => command.access(),
             Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } | Self::Route(_) => {
                 Access::Write
             }
@@ -88,6 +95,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
         Command::Sessions { json } => {
             return presence::sessions(&open_store(&root, access)?, now, json, output);
         }
+        Command::Hold { command } => hold::run(command, &root, now, output),
         Command::Identity { command } => presence::identity(command, &root, now, output),
         Command::Route(args) => {
             route::run(args, &root, &mut open_store(&root, access)?, now, output)

@@ -199,7 +199,7 @@ impl Source for FixtureSource {
     }
 }
 
-fn read_fixture(path: &Path) -> Result<Vec<u8>> {
+pub fn read_fixture(path: &Path) -> Result<Vec<u8>> {
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
 

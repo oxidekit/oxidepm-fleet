@@ -18,7 +18,7 @@ fleet-types = { path = "../fleet-types" }
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio = { version = "1", features = ["rt"] }
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "time"] }
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -13,3 +13,4 @@ check_absent() {
 }
 
 check_absent '\.credentials|token|api_key|Authorization' crates/fleetd/src/router
+check_absent '(process::(Command|Stdio)|Command::new|\.spawn\()' crates/fleetd/src

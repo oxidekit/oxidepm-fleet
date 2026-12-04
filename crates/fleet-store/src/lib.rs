@@ -1,6 +1,8 @@
 include!("../../../platform.rs");
 
 mod audit;
+mod holds;
+pub use holds::RoutingInputs;
 mod mailbox;
 mod observations;
 mod sessions;
@@ -28,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002-mailbox.sql"),
     include_str!("../migrations/003-observations.sql"),
     include_str!("../migrations/004-sessions.sql"),
+    include_str!("../migrations/005-holds.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]

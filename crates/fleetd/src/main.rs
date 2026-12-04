@@ -36,7 +36,9 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         timer.tick().await;
-        registry.refresh(&mut store, unix_now()?)?;
+        let now = unix_now()?;
+        fleetd::holds::refresh_core(&root, &mut store, now)?;
+        registry.refresh(&mut store, now)?;
         if args.once {
             return Ok(());
         }

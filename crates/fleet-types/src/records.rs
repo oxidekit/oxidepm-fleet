@@ -398,6 +398,10 @@ pub enum AuditKind {
     SessionIdentityChanged,
     #[serde(rename = "session.identity_mismatch")]
     SessionIdentityMismatch,
+    #[serde(rename = "hold.set")]
+    HoldSet,
+    #[serde(rename = "hold.lift")]
+    HoldLift,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -411,6 +415,12 @@ pub enum AuditData {
         chosen: Option<Label>,
         candidates: u64,
         eligible: u64,
+    },
+    Hold {
+        target: Text<256>,
+        until: Option<u64>,
+        source: crate::HoldOrigin,
+        reason: Option<Text<80>>,
     },
     Session {
         host: Label,

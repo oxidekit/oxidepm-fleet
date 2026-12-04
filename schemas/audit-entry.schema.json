@@ -122,6 +122,45 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "hold"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Text80"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/HoldOrigin"
+            },
+            "target": {
+              "$ref": "#/$defs/Text256"
+            },
+            "until": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "target",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "session"
             },
             "host": {
@@ -190,7 +229,9 @@
         "session.seen",
         "session.lost",
         "session.identity_changed",
-        "session.identity_mismatch"
+        "session.identity_mismatch",
+        "hold.set",
+        "hold.lift"
       ]
     },
     "Hex32": {
@@ -198,6 +239,15 @@
       "maxLength": 64,
       "minLength": 64,
       "pattern": "^[0-9a-f]+$"
+    },
+    "HoldOrigin": {
+      "type": "string",
+      "enum": [
+        "operator",
+        "guard",
+        "sentinel",
+        "unknown"
+      ]
     },
     "IdentityResult": {
       "type": "string",
@@ -212,6 +262,40 @@
       "maxLength": 40,
       "minLength": 1,
       "pattern": "^[a-z0-9._-]+$"
+    },
+    "Text256": {
+      "type": "object",
+      "properties": {
+        "untrusted": {
+          "const": true
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "untrusted"
+      ]
+    },
+    "Text80": {
+      "type": "object",
+      "properties": {
+        "untrusted": {
+          "const": true
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "untrusted"
+      ]
     },
     "Version": {
       "type": "integer",
