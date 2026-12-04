@@ -1,5 +1,6 @@
 include!("../../../platform.rs");
 
+mod federation;
 mod gate;
 mod hold;
 mod mailbox;
@@ -29,6 +30,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Emit the prepared read-only federation snapshot.
+    Export,
+    /// Manage local federation identity and read peer status.
+    Hosts {
+        #[command(subcommand)]
+        command: federation::HostsCommand,
+    },
     /// Send, acknowledge or show a local message.
     Msg {
         #[command(subcommand)]
@@ -99,7 +107,8 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
-            Self::Sessions { .. } | Self::Watch(_) | Self::Web(_) => Access::Read,
+            Self::Sessions { .. } | Self::Watch(_) | Self::Web(_) | Self::Export => Access::Read,
+            Self::Hosts { command } => command.access(),
             Self::Identity { command } => command.access(),
             Self::Hold { command } => command.access(),
             Self::Gate { command } => command.access(),
@@ -118,6 +127,11 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let now = unix_now()?;
     let output = io::stdout().lock();
     match command {
+        Command::Export => {
+            let home = fleet_store::private::PrivateDir::open(&root)?;
+            fleet_fed::export::emit(&home, now, output).map_err(Into::into)
+        }
+        Command::Hosts { command } => federation::run(command, &root, now, output),
         Command::Web(args) => web::run(args, &root, output).map_err(Into::into),
         Command::Sessions { json } => {
             return presence::sessions(&open_store(&root, access)?, now, json, output);
@@ -176,6 +190,13 @@ fn open_store(root: &std::path::Path, access: Access) -> fleet_store::Result<Sto
 }
 
 fn main() -> ExitCode {
+    let mut arguments = std::env::args_os().skip(1);
+    if arguments.next().is_some_and(|arg| arg == "export")
+        && (arguments.next().is_some() || std::env::var_os("SSH_ORIGINAL_COMMAND").is_some())
+    {
+        eprintln!("Fleet export accepts no arguments or SSH commands.");
+        return ExitCode::from(2);
+    }
     let command = match Cli::try_parse() {
         Ok(cli) => cli.command,
         Err(error)

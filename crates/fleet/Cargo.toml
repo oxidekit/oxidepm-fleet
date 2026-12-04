@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 clap.workspace = true
 fleet-client = { path = "../fleet-client" }
+fleet-fed = { path = "../fleet-fed" }
 fleet-store = { path = "../fleet-store" }
 fleetd = { path = "../fleetd" }
 fleet-types = { path = "../fleet-types" }

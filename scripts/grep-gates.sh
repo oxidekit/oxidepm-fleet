@@ -16,3 +16,4 @@ check_absent '\.credentials|token|api_key|Authorization' crates/fleetd/src/route
 check_absent '(process::(Command|Stdio)|Command::new|\.spawn\()' crates/fleetd/src
 check_absent 'git[[:space:]]+(push|merge|tag|update-ref|fetch)([[:space:]]|$)|(^|[^[:alnum:]_])(Command|spawn|execve)([^[:alnum:]_]|$)' crates/fleetd/src/train
 check_absent '(/dev/(tty|pts)|stdout\(|stderr\(|print(ln)?!|(^|[^[:alnum:]_])(tmux|fork|execve|Command|Stdio|spawn)([^[:alnum:]_]|$))' crates/fleetd/src/mailbox/delivery.rs
+check_absent '(session_id|api_key|access_token|refresh_token|Authorization|Command::new|process::Command)' crates/fleet-fed/src/export.rs
