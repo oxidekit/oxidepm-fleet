@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use clap::{error::ErrorKind, Parser, Subcommand};
 use fleet_store::{Store, StoreSettings};
-use fleet_types::Label;
+use fleet_types::LaneId;
 use fleetd::{fleet_home, unix_now};
 
 use mailbox::MessageCommand;
@@ -54,9 +54,14 @@ enum Command {
         #[command(subcommand)]
         command: presence::IdentityCommand,
     },
+    /// List or resume local threads.
+    Thread {
+        #[command(subcommand)]
+        command: mailbox::ThreadCommand,
+    },
     /// Read and mark pending messages delivered for a recipient.
     Inbox {
-        recipient: Label,
+        recipient: LaneId,
         #[arg(long)]
         json: bool,
         #[arg(long)]
@@ -79,6 +84,7 @@ impl Command {
             Self::Sessions { .. } => Access::Read,
             Self::Identity { command } => command.access(),
             Self::Hold { command } => command.access(),
+            Self::Thread { command } => command.access(),
             Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } | Self::Route(_) => {
                 Access::Write
             }
@@ -94,6 +100,9 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
     match command {
         Command::Sessions { json } => {
             return presence::sessions(&open_store(&root, access)?, now, json, output);
+        }
+        Command::Thread { command } => {
+            mailbox::thread(command, &mut open_store(&root, access)?, now, output)
         }
         Command::Hold { command } => hold::run(command, &root, now, output),
         Command::Identity { command } => presence::identity(command, &root, now, output),
@@ -113,7 +122,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
         Command::Beat(args) => presence::beat(args, &root, now, output),
         Command::Msg { command } => {
-            mailbox::message(command, &mut open_store(&root, access)?, now, output)
+            mailbox::message(command, &root, &mut open_store(&root, access)?, now, output)
         }
         Command::Inbox {
             recipient,

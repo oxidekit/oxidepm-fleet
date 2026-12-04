@@ -35,7 +35,7 @@
       "$ref": "#/$defs/Hex16"
     },
     "to": {
-      "$ref": "#/$defs/Label"
+      "$ref": "#/$defs/LaneId"
     },
     "ttl_secs": {
       "$ref": "#/$defs/MessageTtl"
@@ -63,6 +63,12 @@
     "Label": {
       "type": "string",
       "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "LaneId": {
+      "type": "string",
+      "maxLength": 64,
       "minLength": 1,
       "pattern": "^[a-z0-9._-]+$"
     },

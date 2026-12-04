@@ -82,16 +82,7 @@ pub struct Label(String);
 impl Label {
     pub fn new(value: impl Into<String>) -> ValidationResult<Self> {
         let value = value.into();
-        if !(1..=40).contains(&value.len())
-            || !value.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || matches!(byte, b'-' | b'_' | b'.')
-            })
-        {
-            return Err(ValidationError::Format);
-        }
-        reject_secret_like(&value)?;
+        validate_label(&value, 40)?;
         Ok(Self(value))
     }
 
@@ -128,6 +119,12 @@ impl fmt::Display for Label {
     }
 }
 
+impl AsRef<str> for Label {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
 impl JsonSchema for Label {
     fn schema_name() -> Cow<'static, str> {
         "Label".into()
@@ -135,6 +132,83 @@ impl JsonSchema for Label {
 
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-z0-9._-]+$"})
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct LaneId(String);
+
+impl LaneId {
+    pub fn new(value: impl Into<String>) -> ValidationResult<Self> {
+        let value = value.into();
+        validate_label(&value, 64)?;
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::str::FromStr for LaneId {
+    type Err = ValidationError;
+
+    fn from_str(value: &str) -> ValidationResult<Self> {
+        Self::new(value)
+    }
+}
+
+impl TryFrom<String> for LaneId {
+    type Error = ValidationError;
+
+    fn try_from(value: String) -> ValidationResult<Self> {
+        Self::new(value)
+    }
+}
+
+impl From<LaneId> for String {
+    fn from(value: LaneId) -> Self {
+        value.0
+    }
+}
+
+impl fmt::Display for LaneId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl AsRef<str> for LaneId {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl JsonSchema for LaneId {
+    fn schema_name() -> Cow<'static, str> {
+        "LaneId".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9._-]+$"})
+    }
+}
+
+fn validate_label(value: &str, max: usize) -> ValidationResult<()> {
+    if !(1..=max).contains(&value.len())
+        || !value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.')
+        })
+    {
+        return Err(ValidationError::Format);
+    }
+    reject_secret_like(value)
+}
+
+impl From<Label> for LaneId {
+    fn from(label: Label) -> Self {
+        Self(label.0)
     }
 }
 

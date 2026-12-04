@@ -1,18 +1,18 @@
 use fleet_types::{
-    AuditData, AuditKind, Label, Message, MessageId, MessageKind, MessageTtl, Text, Version,
+    AuditData, AuditKind, Label, LaneId, Message, MessageId, MessageKind, MessageTtl, Text, Version,
 };
 use rusqlite::{params, Connection, Row, Transaction, TransactionBehavior};
 use serde::Serialize;
 
-use crate::{audit, Result, Store, StoreError};
+use crate::{audit, mailbox_limits, MailboxLimits, Result, Store, StoreError};
 
 const MAX_BATCH: usize = 128;
 const RETRY_SECS: u64 = 120;
 
 #[derive(Debug)]
-pub struct SendMessage {
+pub struct SendMessage<T = Label> {
     pub from: Label,
-    pub to: Label,
+    pub to: T,
     pub kind: MessageKind,
     pub body: Text<4096>,
     pub thread: Option<MessageId>,
@@ -34,14 +34,24 @@ pub struct Delivery {
     pub state: DeliveryState,
     pub retries: u8,
     pub delivered_at: Option<u64>,
+    pub bound: bool,
     expires_at: u64,
 }
 
 const COLUMNS: &str =
-    "id, recipient, payload, untrusted, created_at, expires_at, state, retries, delivered_at, acked_at";
+    "id, recipient, payload, untrusted, created_at, expires_at, state, retries, delivered_at, acked_at, bound";
 
 impl Store {
-    pub fn send(&mut self, input: SendMessage, now: u64) -> Result<MessageId> {
+    pub fn send(&mut self, input: SendMessage<impl Into<LaneId>>, now: u64) -> Result<MessageId> {
+        self.send_with_limits(input, now, MailboxLimits::default())
+    }
+
+    pub fn send_with_limits(
+        &mut self,
+        input: SendMessage<impl Into<LaneId>>,
+        now: u64,
+        limits: MailboxLimits,
+    ) -> Result<MessageId> {
         let mut random = [0; 16];
         getrandom::fill(&mut random).map_err(|_| StoreError::MessageId)?;
         let id = MessageId::new(random);
@@ -49,35 +59,49 @@ impl Store {
         let expires_at = now
             .checked_add(u64::from(u32::from(ttl)))
             .ok_or(StoreError::InvalidRecord)?;
+        let recipient = input.to.into();
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if !mailbox_limits::consume(&tx, &input.from, now, limits)? {
+            tx.commit()?;
+            return Err(StoreError::MailboxRateLimited(input.from));
+        }
+        let (thread, deferred) =
+            mailbox_limits::thread(&tx, &input.from, &recipient, id, now, limits)?;
+        let bound: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM observations WHERE name=?1)",
+            [recipient.as_ref()],
+            |row| row.get(0),
+        )?;
         let message = Message {
             schema: Version,
             id,
-            thread: input.thread.unwrap_or(id),
+            thread: input.thread.unwrap_or(thread),
             kind: input.kind,
             from: input.from,
-            to: input.to,
+            to: recipient,
             body: input.body,
             created_at: now,
             ttl_secs: ttl,
             acked_at: None,
         };
         let payload = serde_json::to_vec(&message).map_err(|_| StoreError::InvalidRecord)?;
-        let tx = self
-            .connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute(
-            "INSERT INTO messages (id, recipient, payload, untrusted, created_at, expires_at, state, retries)
-             VALUES (?1, ?2, ?3, 1, ?4, ?5, 'pending', 0)",
-            params![id.to_string(), message.to.as_str(), payload, now, expires_at],
+            "INSERT INTO messages
+                (id, recipient, payload, untrusted, created_at, expires_at, state, retries, bound, deferred, pair_id)
+             VALUES (?1, ?2, ?3, 1, ?4, ?5, 'pending', 0, ?6, ?7, ?8)",
+            params![id.to_string(), message.to.as_str(), payload, now, expires_at, bound, deferred, thread.to_string()],
         )?;
         log(&tx, &message, &message.from, AuditKind::MessageSent, now)?;
+        mailbox_limits::enforce_inbox(&tx, &message.to, now, limits)?;
         tx.commit()?;
         Ok(id)
     }
 
     pub fn list_inbox(
         &self,
-        recipient: &Label,
+        recipient: &impl AsRef<str>,
         now: u64,
         include_history: bool,
         limit: usize,
@@ -87,7 +111,7 @@ impl Store {
 
     pub fn deliver_inbox(
         &mut self,
-        recipient: &Label,
+        recipient: &impl AsRef<str>,
         now: u64,
         include_history: bool,
         limit: usize,
@@ -95,8 +119,8 @@ impl Store {
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        expire(&tx, now, Some(recipient))?;
-        retry(&tx, now, Some(recipient))?;
+        expire(&tx, now, Some(recipient.as_ref()))?;
+        retry(&tx, now, Some(recipient.as_ref()))?;
         let mut rows = list(&tx, recipient, now, include_history, limit)?;
         for row in &mut rows {
             if row.state == DeliveryState::Pending && row.message.created_at <= now {
@@ -107,7 +131,7 @@ impl Store {
                 log(
                     &tx,
                     &row.message,
-                    recipient,
+                    &mailbox_actor(recipient.as_ref()),
                     AuditKind::MessageDelivered,
                     now,
                 )?;
@@ -119,14 +143,19 @@ impl Store {
         Ok(rows)
     }
 
-    pub fn message(&self, id: MessageId, recipient: &Label, now: u64) -> Result<Option<Delivery>> {
+    pub fn message(
+        &self,
+        id: MessageId,
+        recipient: &impl AsRef<str>,
+        now: u64,
+    ) -> Result<Option<Delivery>> {
         Ok(find(&self.connection, id, recipient)?.filter(|row| {
             row.state == DeliveryState::Acknowledged
                 || (row.state != DeliveryState::Expired && now < row.expires_at)
         }))
     }
 
-    pub fn ack(&mut self, id: MessageId, recipient: &Label, now: u64) -> Result<bool> {
+    pub fn ack(&mut self, id: MessageId, recipient: &impl AsRef<str>, now: u64) -> Result<bool> {
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -147,7 +176,7 @@ impl Store {
         log(
             &tx,
             &row.message,
-            recipient,
+            &mailbox_actor(recipient.as_ref()),
             AuditKind::MessageAcknowledged,
             now,
         )?;
@@ -221,30 +250,32 @@ fn decode(row: &Row<'_>) -> Result<Delivery> {
         state,
         retries,
         delivered_at,
+        bound: row.get(10)?,
         expires_at,
     })
 }
 
-fn find(db: &Connection, id: MessageId, recipient: &Label) -> Result<Option<Delivery>> {
-    let query = format!("SELECT {COLUMNS} FROM messages WHERE id = ?1 AND recipient = ?2");
+fn find(db: &Connection, id: MessageId, recipient: &impl AsRef<str>) -> Result<Option<Delivery>> {
+    let query =
+        format!("SELECT {COLUMNS} FROM messages WHERE id = ?1 AND recipient = ?2 AND deferred = 0");
     let mut statement = db.prepare(&query)?;
-    let mut rows = statement.query(params![id.to_string(), recipient.as_str()])?;
+    let mut rows = statement.query(params![id.to_string(), recipient.as_ref()])?;
     rows.next()?.map(decode).transpose()
 }
 
 fn list(
     db: &Connection,
-    recipient: &Label,
+    recipient: &impl AsRef<str>,
     now: u64,
     include_history: bool,
     limit: usize,
 ) -> Result<Vec<Delivery>> {
     let mut rows = select(
         db,
-        "recipient = ?1 AND (?2 OR (state = 'pending' AND created_at <= ?3 AND expires_at > ?3))",
+        "recipient = ?1 AND deferred = 0 AND (?2 OR (state = 'pending' AND created_at <= ?3 AND expires_at > ?3))",
         "created_at DESC, id",
         params![
-            recipient.as_str(),
+            recipient.as_ref(),
             include_history,
             now,
             limit.min(MAX_BATCH)
@@ -258,7 +289,7 @@ fn list(
     Ok(rows)
 }
 
-fn retry(tx: &Transaction<'_>, now: u64, recipient: Option<&Label>) -> Result<usize> {
+fn retry(tx: &Transaction<'_>, now: u64, recipient: Option<&str>) -> Result<usize> {
     let Some(due) = now.checked_sub(RETRY_SECS) else {
         return Ok(0);
     };
@@ -267,7 +298,7 @@ fn retry(tx: &Transaction<'_>, now: u64, recipient: Option<&Label>) -> Result<us
         "(?1 IS NULL OR recipient = ?1) AND state = 'delivered' AND retries < 3
          AND delivered_at <= ?2 AND expires_at > ?3",
         "delivered_at, id",
-        params![recipient.map(Label::as_str), due, now, MAX_BATCH],
+        params![recipient, due, now, MAX_BATCH],
     )?;
     let actor = Label::new("fleet").expect("valid local service label");
     for row in &rows {
@@ -280,12 +311,12 @@ fn retry(tx: &Transaction<'_>, now: u64, recipient: Option<&Label>) -> Result<us
     Ok(rows.len())
 }
 
-fn expire(tx: &Transaction<'_>, now: u64, recipient: Option<&Label>) -> Result<usize> {
+fn expire(tx: &Transaction<'_>, now: u64, recipient: Option<&str>) -> Result<usize> {
     let rows = select(
         tx,
         "(?1 IS NULL OR recipient = ?1) AND state IN ('pending', 'delivered') AND expires_at <= ?2",
         "expires_at, id",
-        params![recipient.map(Label::as_str), now, MAX_BATCH],
+        params![recipient, now, MAX_BATCH],
     )?;
     let actor = Label::new("fleet").expect("valid local service label");
     for row in &rows {
@@ -335,4 +366,8 @@ fn log(
         },
     )?;
     Ok(())
+}
+
+fn mailbox_actor(recipient: &str) -> Label {
+    Label::new(recipient).unwrap_or_else(|_| mailbox_limits::service_label())
 }

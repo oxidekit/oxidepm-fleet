@@ -1,10 +1,10 @@
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use fleet_store::{Delivery, DeliveryState, SendMessage, Store, StoreError};
-use fleet_types::{Label, MessageId, MessageKind, MessageTtl, Text};
+use fleet_types::{Label, LaneId, MessageId, MessageKind, MessageTtl, Text};
 use rustix::fs::{open, Mode, OFlags};
 use serde::Serialize;
 
@@ -21,13 +21,13 @@ pub enum MessageCommand {
     Ack {
         id: MessageId,
         #[arg(long)]
-        by: Label,
+        by: LaneId,
     },
     /// Show one message from the specified local inbox.
     Show {
         id: MessageId,
         #[arg(long)]
-        recipient: Label,
+        recipient: LaneId,
         #[arg(long)]
         json: bool,
     },
@@ -47,7 +47,7 @@ pub struct SendArgs {
     #[arg(long)]
     from: Label,
     #[arg(long)]
-    to: Label,
+    to: LaneId,
     #[arg(long, value_parser = message_kind)]
     kind: MessageKind,
     #[arg(long)]
@@ -75,7 +75,7 @@ fn message_kind(input: &str) -> Result<MessageKind, &'static str> {
 }
 
 impl SendArgs {
-    fn record(self) -> Result<SendMessage, Box<dyn std::error::Error>> {
+    fn record(self) -> Result<SendMessage<LaneId>, Box<dyn std::error::Error>> {
         let body = match (self.text, self.text_file) {
             (Some(body), None) => body,
             (None, Some(path)) => read_body(&path)?,
@@ -98,12 +98,17 @@ impl SendArgs {
 
 pub(super) fn message(
     command: MessageCommand,
+    root: &Path,
     store: &mut Store,
     now: u64,
     mut output: impl Write,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match command {
-        MessageCommand::Send(args) => writeln!(output, "{}", store.send(args.record()?, now)?)?,
+        MessageCommand::Send(args) => writeln!(
+            output,
+            "{}",
+            store.send_with_limits(args.record()?, now, fleetd::mailbox::limits(root)?)?
+        )?,
         MessageCommand::Ack { id, by } => {
             let status = if store.ack(id, &by, now)? {
                 "acknowledged"
@@ -134,7 +139,7 @@ pub(super) fn message(
 
 pub(super) fn inbox(
     store: &mut Store,
-    recipient: &Label,
+    recipient: &LaneId,
     now: u64,
     json: bool,
     all: bool,
@@ -142,6 +147,13 @@ pub(super) fn inbox(
     mut output: impl Write,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let rows = store.deliver_inbox(recipient, now, all, limit)?;
+    for thread in store.threads(Some(recipient))? {
+        if json {
+            eprintln!("{} thread paused: loop suspected", thread.id);
+        } else {
+            writeln!(output, "{} thread paused: loop suspected", thread.id)?;
+        }
+    }
     if json {
         let views: Vec<_> = rows.iter().map(present).collect();
         serde_json::to_writer(&mut output, &views)?;
@@ -159,7 +171,8 @@ struct Presentation<'a> {
     id: MessageId,
     thread: MessageId,
     from: &'a Label,
-    to: &'a Label,
+    to: &'a LaneId,
+    bound: bool,
     kind: MessageKind,
     state: DeliveryState,
     untrusted: bool,
@@ -172,9 +185,17 @@ fn present(row: &Delivery) -> Presentation<'_> {
         "{BANNER}\n{} from {} to {}\n",
         message.id, message.from, message.to
     );
+    if !row.bound {
+        text.push_str("lane not seen\n");
+    }
     for line in message.body.as_str().split('\n') {
         text.push_str("> ");
-        text.push_str(line);
+        for character in line.chars() {
+            match character {
+                '\u{200b}'..='\u{200d}' | '\u{feff}' => text.extend(character.escape_default()),
+                _ => text.push(character),
+            }
+        }
         text.push('\n');
     }
     Presentation {
@@ -182,6 +203,7 @@ fn present(row: &Delivery) -> Presentation<'_> {
         thread: message.thread,
         from: &message.from,
         to: &message.to,
+        bound: row.bound,
         kind: message.kind,
         state: row.state,
         untrusted: true,
@@ -216,4 +238,64 @@ fn read_body(path: &Path) -> io::Result<String> {
     }
     String::from_utf8(body)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "message body must be UTF-8"))
+}
+
+#[derive(Subcommand)]
+pub enum ThreadCommand {
+    /// Show local mailbox threads and pauses.
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Resume a paused local thread.
+    Resume { id: MessageId },
+}
+
+impl ThreadCommand {
+    pub(super) fn access(&self) -> Access {
+        match self {
+            Self::List { .. } => Access::Read,
+            Self::Resume { .. } => Access::Write,
+        }
+    }
+}
+
+pub(super) fn thread(
+    command: ThreadCommand,
+    store: &mut Store,
+    now: u64,
+    mut output: impl Write,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match command {
+        ThreadCommand::List { json } => {
+            let threads = store.threads(None)?;
+            if json {
+                serde_json::to_writer(&mut output, &threads)?;
+                writeln!(output)?;
+            } else {
+                for thread in threads {
+                    let status = if thread.paused_at.is_some() {
+                        "thread paused: loop suspected"
+                    } else {
+                        "active"
+                    };
+                    writeln!(
+                        output,
+                        "{} {} / {} ({status})",
+                        thread.id, thread.first, thread.second
+                    )?;
+                }
+            }
+        }
+        ThreadCommand::Resume { id } => {
+            if !io::stdin().is_terminal() {
+                return Err("resuming a thread requires an interactive terminal".into());
+            }
+            if !store.resume_thread(id, now)? {
+                return Err("thread is not paused".into());
+            }
+            writeln!(output, "{id} resumed")?;
+        }
+    }
+    Ok(())
 }

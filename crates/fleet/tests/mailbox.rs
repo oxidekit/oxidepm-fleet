@@ -29,3 +29,14 @@ fn mailbox_has_no_execution_or_approval_entry_points() {
         }
     }
 }
+
+#[test]
+fn mailbox_corpus_uses_the_untrusted_renderer_on_a_terminal() {
+    let python = std::env::var_os("FLEET_PYTHON").unwrap_or_else(|| "python3".into());
+    let status = Command::new(python)
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/mailbox_limits_test.py"))
+        .arg(env!("CARGO_BIN_EXE_fleet"))
+        .status()
+        .unwrap();
+    assert!(status.success());
+}

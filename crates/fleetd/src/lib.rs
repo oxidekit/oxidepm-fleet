@@ -1,6 +1,7 @@
 include!("../../../platform.rs");
 
 pub mod holds;
+pub mod mailbox;
 pub mod presence;
 pub mod router;
 

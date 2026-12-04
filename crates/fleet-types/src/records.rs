@@ -4,7 +4,8 @@ use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Bounded, Hex, Label, Reading, ScopePath, Text, ValidationError, ValidationResult, Version,
+    Bounded, Hex, Label, LaneId, Reading, ScopePath, Text, ValidationError, ValidationResult,
+    Version,
 };
 
 macro_rules! labels {
@@ -289,7 +290,7 @@ pub struct Message {
     pub thread: MessageId,
     pub kind: MessageKind,
     pub from: Label,
-    pub to: Label,
+    pub to: LaneId,
     pub body: Text<4096>,
     pub created_at: u64,
     pub ttl_secs: MessageTtl,
@@ -402,6 +403,14 @@ pub enum AuditKind {
     HoldSet,
     #[serde(rename = "hold.lift")]
     HoldLift,
+    #[serde(rename = "msg.rate_limited")]
+    MessageRateLimited,
+    #[serde(rename = "msg.inbox_limit")]
+    InboxLimit,
+    #[serde(rename = "thread.paused")]
+    ThreadPaused,
+    #[serde(rename = "thread.resumed")]
+    ThreadResumed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -415,6 +424,10 @@ pub enum AuditData {
         chosen: Option<Label>,
         candidates: u64,
         eligible: u64,
+    },
+    MailboxLimit {
+        recipient: LaneId,
+        count: u64,
     },
     Hold {
         target: Text<256>,
@@ -430,7 +443,7 @@ pub enum AuditData {
     },
     Mailbox {
         from: Label,
-        to: Label,
+        to: LaneId,
         body_bytes: u32,
     },
 }

@@ -4,6 +4,8 @@ mod audit;
 mod holds;
 pub use holds::RoutingInputs;
 mod mailbox;
+mod mailbox_limits;
+pub use mailbox_limits::{MailboxLimits, ThreadState};
 mod observations;
 mod sessions;
 pub use mailbox::{Delivery, DeliveryState, SendMessage};
@@ -31,6 +33,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/003-observations.sql"),
     include_str!("../migrations/004-sessions.sql"),
     include_str!("../migrations/005-holds.sql"),
+    include_str!("../migrations/006-mailbox-limits.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -58,6 +61,8 @@ pub enum StoreError {
     MessageUnavailable,
     #[error("could not create a message identifier")]
     MessageId,
+    #[error("sender {0} is over the mailbox rate limit")]
+    MailboxRateLimited(fleet_types::Label),
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;

@@ -122,6 +122,29 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "mailbox_limit"
+            },
+            "count": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "recipient": {
+              "$ref": "#/$defs/LaneId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "recipient",
+            "count"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "hold"
             },
             "reason": {
@@ -201,7 +224,7 @@
               "$ref": "#/$defs/Label"
             },
             "to": {
-              "$ref": "#/$defs/Label"
+              "$ref": "#/$defs/LaneId"
             }
           },
           "additionalProperties": false,
@@ -231,7 +254,11 @@
         "session.identity_changed",
         "session.identity_mismatch",
         "hold.set",
-        "hold.lift"
+        "hold.lift",
+        "msg.rate_limited",
+        "msg.inbox_limit",
+        "thread.paused",
+        "thread.resumed"
       ]
     },
     "Hex32": {
@@ -260,6 +287,12 @@
     "Label": {
       "type": "string",
       "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]+$"
+    },
+    "LaneId": {
+      "type": "string",
+      "maxLength": 64,
       "minLength": 1,
       "pattern": "^[a-z0-9._-]+$"
     },
