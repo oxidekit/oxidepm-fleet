@@ -10,6 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+clap.workspace = true
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 fleet-store = { path = "../fleet-store" }
 fleet-types = { path = "../fleet-types" }
 getrandom.workspace = true

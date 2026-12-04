@@ -4,15 +4,14 @@ mod mailbox;
 mod presence;
 mod route;
 
-use std::env;
 use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::{error::ErrorKind, Parser, Subcommand};
 use fleet_store::{Store, StoreSettings};
 use fleet_types::Label;
+use fleetd::{fleet_home, unix_now};
 
 use mailbox::MessageCommand;
 
@@ -39,6 +38,16 @@ enum Command {
     },
     /// Publish activity for a configured local participant.
     Beat(presence::BeatArgs),
+    /// Show the local session registry.
+    Sessions {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check identity in Fleet-owned fixtures.
+    Identity {
+        #[command(subcommand)]
+        command: presence::IdentityCommand,
+    },
     /// Read and mark pending messages delivered for a recipient.
     Inbox {
         recipient: Label,
@@ -61,6 +70,8 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
+            Self::Sessions { .. } => Access::Read,
+            Self::Identity { command } => command.access(),
             Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } | Self::Route(_) => {
                 Access::Write
             }
@@ -68,34 +79,16 @@ impl Command {
     }
 }
 
-fn fleet_home() -> io::Result<PathBuf> {
-    if let Some(path) = env::var_os("FLEET_HOME") {
-        if path.is_empty() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Fleet home is empty",
-            ));
-        }
-        return Ok(PathBuf::from(path));
-    }
-    if let Some(path) = env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-    {
-        return Ok(path.join("oxidepm-fleet"));
-    }
-    env::var_os("HOME")
-        .filter(|path| !path.is_empty())
-        .map(|path| PathBuf::from(path).join(".local/share/oxidepm-fleet"))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Fleet home is unavailable"))
-}
-
-fn run(command: Command) -> Result<(), Box<dyn std::error::Error>> {
+fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let root = fleet_home()?;
     let access = command.access();
-    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    let now = unix_now()?;
     let output = io::stdout().lock();
     match command {
+        Command::Sessions { json } => {
+            return presence::sessions(&open_store(&root, access)?, now, json, output);
+        }
+        Command::Identity { command } => presence::identity(command, &root, now, output),
         Command::Route(args) => {
             route::run(args, &root, &mut open_store(&root, access)?, now, output)
         }
@@ -128,7 +121,8 @@ fn run(command: Command) -> Result<(), Box<dyn std::error::Error>> {
             usize::from(limit),
             output,
         ),
-    }
+    }?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn open_store(root: &std::path::Path, access: Access) -> fleet_store::Result<Store> {
@@ -159,11 +153,13 @@ fn main() -> ExitCode {
         }
     };
 
-    if let Err(error) = run(command) {
-        eprintln!("Fleet: {error}");
-        return ExitCode::FAILURE;
+    match run(command) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("Fleet: {error}");
+            ExitCode::FAILURE
+        }
     }
-    ExitCode::SUCCESS
 }
 
 #[cfg(test)]

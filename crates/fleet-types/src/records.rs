@@ -390,6 +390,14 @@ pub enum AuditKind {
     ObservationRecovered,
     #[serde(rename = "router.decision")]
     RouterDecision,
+    #[serde(rename = "session.seen")]
+    SessionSeen,
+    #[serde(rename = "session.lost")]
+    SessionLost,
+    #[serde(rename = "session.identity_changed")]
+    SessionIdentityChanged,
+    #[serde(rename = "session.identity_mismatch")]
+    SessionIdentityMismatch,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -403,6 +411,12 @@ pub enum AuditData {
         chosen: Option<Label>,
         candidates: u64,
         eligible: u64,
+    },
+    Session {
+        host: Label,
+        lane: Label,
+        participant: Label,
+        identity: IdentityResult,
     },
     Mailbox {
         from: Label,

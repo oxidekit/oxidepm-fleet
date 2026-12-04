@@ -122,6 +122,35 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "session"
+            },
+            "host": {
+              "$ref": "#/$defs/Label"
+            },
+            "identity": {
+              "$ref": "#/$defs/IdentityResult"
+            },
+            "lane": {
+              "$ref": "#/$defs/Label"
+            },
+            "participant": {
+              "$ref": "#/$defs/Label"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "host",
+            "lane",
+            "participant",
+            "identity"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "mailbox"
             },
             "body_bytes": {
@@ -157,7 +186,11 @@
         "msg.expired",
         "observation.stale",
         "observation.recovered",
-        "router.decision"
+        "router.decision",
+        "session.seen",
+        "session.lost",
+        "session.identity_changed",
+        "session.identity_mismatch"
       ]
     },
     "Hex32": {
@@ -165,6 +198,14 @@
       "maxLength": 64,
       "minLength": 64,
       "pattern": "^[0-9a-f]+$"
+    },
+    "IdentityResult": {
+      "type": "string",
+      "enum": [
+        "match",
+        "mismatch",
+        "unknown"
+      ]
     },
     "Label": {
       "type": "string",

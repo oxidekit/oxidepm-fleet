@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use fleet_store::private::PrivateDir;
-use fleet_types::{reject_secret_like, AuditHash, IdentityResult, Label, Version};
+use fleet_types::{reject_secret_like, AuditHash, IdentityResult, Label, MaskedLabel, Version};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -9,53 +9,8 @@ use super::{read_bytes, read_json, replace_json, PresenceError, Rejection, FILE_
 
 const SALT: &str = ".salt";
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct MaskedLabel(String);
-
-impl MaskedLabel {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    fn unknown() -> Self {
-        Self("unknown".into())
-    }
-}
-
-impl TryFrom<String> for MaskedLabel {
-    type Error = PresenceError;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        if value == "unknown" {
-            return Ok(Self(value));
-        }
-        let Some((local, domain)) = value.split_once('@') else {
-            return Err(PresenceError::Identity);
-        };
-        let Some((domain, suffix)) = domain.split_once('.') else {
-            return Err(PresenceError::Identity);
-        };
-        for label in [local, domain] {
-            let bytes = label.as_bytes();
-            if !matches!(bytes, [first, b'*', b'*', b'*'] if first.is_ascii_alphanumeric()) {
-                return Err(PresenceError::Identity);
-            }
-        }
-        if !valid_suffix(suffix) {
-            return Err(PresenceError::Identity);
-        }
-        Ok(Self(value))
-    }
-}
-
-impl From<MaskedLabel> for String {
-    fn from(value: MaskedLabel) -> Self {
-        value.0
-    }
-}
-
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct IdentityReport {
     pub result: IdentityResult,
     pub checked_at: u64,
@@ -158,6 +113,7 @@ impl Address<'_> {
             self.domain.as_bytes()[0].to_ascii_lowercase() as char,
             self.suffix.to_ascii_lowercase()
         ))
+        .map_err(|_| PresenceError::Identity)
     }
 
     fn compare_value(&self, salt: &[u8; 32], account: &Label) -> AuditHash {
@@ -213,6 +169,91 @@ fn valid_domain_label(label: &str) -> bool {
 
 fn valid_suffix(suffix: &str) -> bool {
     (2..=12).contains(&suffix.len()) && suffix.bytes().all(|byte| byte.is_ascii_alphabetic())
+}
+
+impl IdentityBook {
+    fn open_existing(root: &Path) -> Result<Option<Self>, PresenceError> {
+        let directory = match PrivateDir::open(&root.join("identity")) {
+            Ok(directory) => directory,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let salt = read_bytes(&directory, SALT, 32)
+            .map_err(|_| PresenceError::Identity)?
+            .try_into()
+            .map_err(|_| PresenceError::Identity)?;
+        Ok(Some(Self { directory, salt }))
+    }
+
+    fn record_report(
+        root: &Path,
+        account: &Label,
+        report: &IdentityReport,
+    ) -> Result<(), PresenceError> {
+        let directory = PrivateDir::create(&root.join("identity-results"))?;
+        let _lock = directory.lock(".results.lock")?;
+        if Self::report(root, account)?.is_some_and(|value| value.checked_at > report.checked_at) {
+            return Ok(());
+        }
+        replace_json(&directory, &format!("{account}.json"), report, FILE_LIMIT)
+    }
+
+    pub(super) fn report(
+        root: &Path,
+        account: &Label,
+    ) -> Result<Option<IdentityReport>, PresenceError> {
+        let directory = match PrivateDir::open(&root.join("identity-results")) {
+            Ok(directory) => directory,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        match read_json(&directory, &format!("{account}.json"), FILE_LIMIT) {
+            Ok(report) => Ok(Some(report)),
+            Err(Rejection::Missing) => Ok(None),
+            Err(_) => Err(PresenceError::Identity),
+        }
+    }
+}
+
+pub fn check_fixture_identity(
+    root: &Path,
+    account: &Label,
+    file: &Path,
+    pointer: &str,
+    now: u64,
+    record: bool,
+) -> Result<IdentityResult, PresenceError> {
+    let directory = PrivateDir::open(&root.join("identity-fixtures"))?;
+    if !pointer.starts_with('/')
+        || pointer.len() > 512
+        || file
+            .parent()
+            .and_then(|parent| parent.canonicalize().ok())
+            .as_deref()
+            != Some(directory.path())
+    {
+        return Err(PresenceError::Identity);
+    }
+    let name = file
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or(PresenceError::Identity)?;
+    let data: serde_json::Value =
+        read_json(&directory, name, FILE_LIMIT).map_err(|_| PresenceError::Identity)?;
+    let address = data.pointer(pointer).and_then(serde_json::Value::as_str);
+    let report = match IdentityBook::open_existing(root)? {
+        Some(book) => book.check(account, address, now)?,
+        None => IdentityReport {
+            result: IdentityResult::Unknown,
+            checked_at: now,
+            masked_label: MaskedLabel::unknown(),
+            identity_mismatch: false,
+        },
+    };
+    if record {
+        IdentityBook::record_report(root, account, &report)?;
+    }
+    Ok(report.result)
 }
 
 #[cfg(test)]

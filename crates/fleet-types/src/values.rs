@@ -467,3 +467,51 @@ impl<const MAX: u32> JsonSchema for Reading<MAX> {
         json_schema!({"type": "number", "minimum": 0, "maximum": MAX})
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct MaskedLabel(String);
+
+impl MaskedLabel {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn unknown() -> Self {
+        Self("unknown".into())
+    }
+}
+
+impl TryFrom<String> for MaskedLabel {
+    type Error = ValidationError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        if value == "unknown" {
+            return Ok(Self(value));
+        }
+        let Some((local, domain)) = value.split_once('@') else {
+            return Err(ValidationError::Format);
+        };
+        let Some((domain, suffix)) = domain.split_once('.') else {
+            return Err(ValidationError::Format);
+        };
+        for label in [local, domain] {
+            let bytes = label.as_bytes();
+            if !matches!(bytes, [first, b'*', b'*', b'*'] if first.is_ascii_alphanumeric()) {
+                return Err(ValidationError::Format);
+            }
+        }
+        if !(2..=12).contains(&suffix.len())
+            || !suffix.bytes().all(|byte| byte.is_ascii_alphabetic())
+        {
+            return Err(ValidationError::Format);
+        }
+        Ok(Self(value))
+    }
+}
+
+impl From<MaskedLabel> for String {
+    fn from(value: MaskedLabel) -> Self {
+        value.0
+    }
+}

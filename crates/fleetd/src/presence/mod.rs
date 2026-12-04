@@ -1,18 +1,21 @@
 mod heartbeat;
 mod identity;
 mod meters;
+mod registry;
 
 use std::io::{self, Read};
 
 use fleet_store::private::PrivateDir;
 use serde::{de::DeserializeOwned, Serialize};
 
+pub use fleet_types::MaskedLabel;
 pub use heartbeat::{
     BeatInput, Cadence, Participant, ParticipantId, Presence, PresenceRow, Registry, Snapshot,
     AUTOMATED_INTERVAL_SECS,
 };
-pub use identity::{IdentityBook, IdentityReport, MaskedLabel};
+pub use identity::{check_fixture_identity, IdentityBook, IdentityReport};
 pub use meters::{MeterReader, MeterReading, MeterState};
+pub use registry::{SessionError, SessionRegistry};
 
 const STATE_LIMIT: usize = 65_536;
 const FILE_LIMIT: usize = 4096;

@@ -69,3 +69,33 @@ the reader's last accepted value available as stale with its original age.
 These records are local observations. Processes running under the same Linux
 user can replace files or publish their own activity reports. An identity
 result depends on the explicitly supplied address.
+
+## Session registry
+
+Run `fleetd` to update the local session registry every five seconds.
+Use `--once` to read a single fixture or `--interval-secs` to change the
+interval. The registry joins registered participants with lane observations
+by lane name. Each participant has a separate row. The row shows reported
+activity and heartbeat age alongside observed process state, output age,
+and stuck status. A missing process observation produces a null process
+in JSON. A stale heartbeat leaves activity unknown and retains its age.
+A current busy heartbeat with at least 600 seconds of observed output
+silence adds `busy_but_silent`. The flag is informational.
+
+`fleet sessions` prints the rows. Add `--json` for the same data as JSON.
+An identity mismatch appears at the top and returns exit code 3. In JSON
+mode the notice goes to stderr. Unavailable identity or quota appears as
+unknown. State, heartbeat, workflow, process, and quota ages have separate
+clocks. The audit chain records registrations, removals, and identity
+transitions using local labels.
+
+### Fixture identity checks
+
+Keep synthetic JSON files in the Fleet home's `identity-fixtures/`
+directory. Use mode `0700` on the directory and `0600` on files.
+Run `fleet identity check --account work FILE /profile/email` to compare
+an enrolled expectation using a JSON pointer. Add `--record` to publish the
+masked result to the Fleet home. `collectors/identity-from-json.sh FILE POINTER`
+uses the file's basename as the account label and prints one result.
+The collector reads the named private file and the existing expectation.
+Fleet uses only its private state and fixtures for presence inputs.

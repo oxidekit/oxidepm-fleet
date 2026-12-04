@@ -114,6 +114,9 @@ pub struct PresenceRow {
     pub state: Activity,
     pub stale: bool,
     pub age_secs: Option<u64>,
+    pub beat_at: Option<u64>,
+    pub fresh_until: Option<u64>,
+    pub workflow_started_at: Option<u64>,
     pub model: Option<Label>,
     pub workflow: Option<Label>,
     pub workflow_age_secs: Option<u64>,
@@ -123,6 +126,7 @@ pub struct PresenceRow {
 #[derive(Debug, Serialize)]
 pub struct Snapshot {
     pub rows: Vec<PresenceRow>,
+    pub observed_through: u64,
     pub rejections: BTreeMap<Rejection, usize>,
 }
 
@@ -263,7 +267,11 @@ impl Presence {
                 .map_err(|_| PresenceError::State)?,
         };
         replace_json(&self.directory, STATE_FILE, &state, RECEIVER_LIMIT)?;
-        Ok(Snapshot { rows, rejections })
+        Ok(Snapshot {
+            rows,
+            rejections,
+            observed_through,
+        })
     }
 
     fn observe_file(
@@ -329,7 +337,8 @@ impl Presence {
 }
 
 fn row(participant: &Participant, previous: Option<&Observation>, now: u64) -> PresenceRow {
-    let age = previous.map(|value| now.saturating_sub(value.beat.at.min(value.seen_at)));
+    let beat_at = previous.map(|value| value.beat.at.min(value.seen_at));
+    let age = beat_at.map(|at| now.saturating_sub(at));
     let current = previous.filter(|value| {
         value.available && age.is_some_and(|age| age < participant.cadence.expiry())
     });
@@ -338,6 +347,11 @@ fn row(participant: &Participant, previous: Option<&Observation>, now: u64) -> P
         state: current.map_or(Activity::Unknown, |value| value.beat.state),
         stale: current.is_none(),
         age_secs: age,
+        beat_at,
+        fresh_until: current
+            .and(beat_at)
+            .map(|at| at.saturating_add(participant.cadence.expiry())),
+        workflow_started_at: current.and_then(|value| value.beat.workflow_started_at),
         model: current.and_then(|value| value.beat.model.clone()),
         workflow: current.and_then(|value| value.beat.workflow.clone()),
         workflow_age_secs: current.and_then(|value| {

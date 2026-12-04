@@ -338,6 +338,7 @@ dependencies = [
  "fleet-client",
  "fleet-store",
  "fleet-types",
+ "fleet-web",
  "fleetd",
  "rustix",
  "serde",
@@ -400,11 +401,16 @@ dependencies = [
 [[package]]
 name = "fleet-web"
 version = "0.1.0"
+dependencies = [
+ "fleet-types",
+ "serde_json",
+]
 
 [[package]]
 name = "fleetd"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "fleet-store",
  "fleet-types",
  "getrandom 0.4.3",
@@ -413,6 +419,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror",
+ "tokio",
  "toml",
 ]
 
