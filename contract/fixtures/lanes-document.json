@@ -36,7 +36,8 @@
           "stuck": false,
           "last_commit": null,
           "verdict": null,
-          "stale_since": null
+          "stale_since": null,
+          "brief_link": "briefs/build.md"
         }
       ],
       "edges": [

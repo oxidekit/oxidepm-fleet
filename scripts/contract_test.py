@@ -1,6 +1,8 @@
 import datetime
 import hashlib
 import json
+import os
+import subprocess
 import re
 import unittest
 
@@ -45,6 +47,13 @@ class ContractTests(unittest.TestCase):
                 hashlib.sha256(path.read_bytes()).hexdigest(),
                 manifest[str(path.relative_to(ROOT / "contract"))],
             )
+
+    def test_pin_against_configured_source(self):
+        if repo := os.environ.get("FLEET_VIEW_SCHEMA_SRC"):
+            commit, _ = load_pin()
+            for ref in (commit, "origin/main"):
+                with self.subTest(ref=ref):
+                    subprocess.run((ROOT / "scripts/contract-drift.sh", repo, ref), check=True)
 
     def test_local_records_against_their_schemas(self):
         path = ROOT / "crates/fleet-types/tests/fixtures/records.json"

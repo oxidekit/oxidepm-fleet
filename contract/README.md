@@ -12,5 +12,7 @@ and version rules of each schema.
 
 `scripts/contract-drift.sh <checkout> <ref>` checks for missing or changed
 schema bytes at a supplied Git revision. The test suite validates the
-synthetic fixtures and their pins offline. These fixtures track an
-observed wire contract. Live View API access requires a stable contract.
+synthetic fixtures and their pins offline. Set `FLEET_VIEW_SCHEMA_SRC` to
+the adapters checkout to compare both the pinned revision and its local
+`origin/main` ref. Use `scripts/pin-view-schema.sh <checkout> <ref>` to
+update the pin and checksums when taking a contract update.
