@@ -36,7 +36,22 @@ fn round_trip<T: DeserializeOwned + Serialize + PartialEq + Debug + JsonSchema>(
 #[test]
 fn public_records_round_trip_and_match_their_schemas() {
     let samples: Value = serde_json::from_str(include_str!("fixtures/records.json")).unwrap();
-    round_trip::<Lane>("lane", samples["lane"].clone());
+    let lane: Lane = serde_json::from_value(samples["lane"].clone()).unwrap();
+    assert_eq!(serde_json::to_value(lane).unwrap(), samples["lane"]);
+    for extra in ["schema", "extra"] {
+        let mut invalid = samples["lane"].clone();
+        invalid[extra] = json!(2);
+        assert!(serde_json::from_value::<Lane>(invalid).is_err());
+    }
+    let mut invalid = samples["lane"].clone();
+    invalid.as_object_mut().unwrap().remove("last_output_secs");
+    assert!(serde_json::from_value::<Lane>(invalid).is_err());
+    let schema: Value =
+        serde_json::from_str(include_str!("../../../schemas/lane.schema.json")).unwrap();
+    assert_eq!(
+        schema,
+        serde_json::to_value(schemars::schema_for!(Lane)).unwrap()
+    );
     round_trip::<Agent>("agent", samples["agent"].clone());
     round_trip::<AccountLabel>("account-label", samples["account-label"].clone());
     round_trip::<QuotaMeter>("quota-meter", samples["quota-meter"].clone());

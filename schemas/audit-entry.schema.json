@@ -68,6 +68,25 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "count"
+            },
+            "count": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "count"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "mailbox"
             },
             "body_bytes": {
@@ -100,7 +119,9 @@
         "msg.delivered",
         "msg.retried",
         "msg.acked",
-        "msg.expired"
+        "msg.expired",
+        "observation.stale",
+        "observation.recovered"
       ]
     },
     "Hex32": {

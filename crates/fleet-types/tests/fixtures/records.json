@@ -107,21 +107,22 @@
     "surviving_processes": 0
   },
   "lane": {
-    "agent": "tool",
-    "id": "build",
-    "last_output": 12,
+    "agent": null,
+    "brief_link": "briefs/build.md",
+    "hold_until": null,
+    "id": 1,
+    "last_commit": null,
+    "last_output_secs": null,
+    "name": "build",
     "project": "sample",
-    "schema": 1,
+    "stale_since": null,
     "state": "waiting",
     "stuck": false,
-    "tree_cpu_pct": 207.8,
-    "tree_rss_bytes": 1500,
-    "tries": 1,
-    "wait_reason": {
-      "untrusted": true,
-      "value": "Compilation in progress"
-    },
-    "waiting_on": [
+    "tree": null,
+    "tries": 0,
+    "verdict": null,
+    "wait_reason": "Compile is still running",
+    "waits_on": [
       "compile"
     ]
   },

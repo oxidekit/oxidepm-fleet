@@ -1,7 +1,10 @@
 # Local records and audit storage
 
 Fleet's local records use `schema: 1`, closed field sets, and Unix seconds.
-Lane projections describe the local work state. Agent, AccountLabel, Hold,
+Lane rows mirror the web view and inherit their version from the lane
+document. They carry the app ID, name, state, dependencies, process summary,
+commit, verdict, and source freshness. Lane timestamps use RFC 3339.
+Agent, AccountLabel, Hold,
 QuotaMeter, Gate, and Plan record labels and observed or configured state.
 Message carries untrusted text. Session records reported activity and an
 identity result. HostStatus contains an allow-listed summary. Handoff rights

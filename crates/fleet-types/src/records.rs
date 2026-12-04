@@ -17,14 +17,18 @@ macro_rules! labels {
 
 labels!(LaneState {
     Queued,
+    Backoff,
     Building,
+    Errored,
+    Starting,
+    Stopping,
+    Unhealthy,
     Running,
     Waiting,
     Held,
     Stopped,
     Done,
-    Failed,
-    Unknown
+    Failed
 });
 labels!(CostClass {
     Low,
@@ -98,20 +102,64 @@ pub type AuditHash = Hex<32>;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Lane {
-    pub schema: Version,
-    pub id: Label,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub id: Option<u32>,
+    pub name: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub project: Option<String>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub agent: Option<String>,
     pub state: LaneState,
-    pub agent: Option<Label>,
-    pub project: Option<Label>,
     pub tries: u32,
-    pub waiting_on: Bounded<Label, 64>,
-    pub wait_reason: Option<Text<256>>,
-    pub last_commit: Option<Text<64>>,
-    pub last_output: Option<u64>,
-    pub tree_cpu_pct: Option<Reading<100_000>>,
-    pub tree_rss_bytes: Option<u64>,
+    pub waits_on: Vec<String>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub wait_reason: Option<String>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub hold_until: Option<String>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub last_output_secs: Option<u64>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub tree: Option<ProcessTree>,
     pub stuck: bool,
-    pub verdict_url: Option<Text<512>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brief_link: Option<String>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub last_commit: Option<LaneCommit>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub verdict: Option<LaneVerdict>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub stale_since: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProcessTree {
+    pub process_count: u64,
+    pub cpu_percent: f64,
+    pub memory_bytes: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LaneCommit {
+    pub hash: String,
+    pub subject: String,
+    pub at: String,
+}
+
+labels!(LaneVerdictState {
+    Pending,
+    Pass,
+    Fail,
+    Hold
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LaneVerdict {
+    pub state: LaneVerdictState,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub link: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -319,12 +367,19 @@ pub enum AuditKind {
     MessageAcknowledged,
     #[serde(rename = "msg.expired")]
     MessageExpired,
+    #[serde(rename = "observation.stale")]
+    ObservationStale,
+    #[serde(rename = "observation.recovered")]
+    ObservationRecovered,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AuditData {
     None,
+    Count {
+        count: u64,
+    },
     Mailbox {
         from: Label,
         to: Label,
