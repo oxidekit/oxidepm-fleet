@@ -22,6 +22,7 @@ subtle = "2.6"
 tokio = { version = "1", features = ["net", "rt", "sync", "time"] }
 toml.workspace = true
 fleet-types = { path = "../fleet-types" }
+fleetd = { path = "../fleetd" }
 serde_json.workspace = true
 
 [dev-dependencies]

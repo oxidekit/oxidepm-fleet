@@ -10,9 +10,12 @@ mod mailbox_limits;
 pub use mailbox_limits::{MailboxLimits, ThreadState};
 mod observations;
 mod sessions;
+mod thread_delivery;
 mod train;
-pub use mailbox::{Delivery, DeliveryState, SendMessage};
+pub use audit::LaneEvent;
+pub use mailbox::{Delivery, DeliveryState, SendMessage, ThreadHistory};
 pub use observations::{Observation, ObservationTiming};
+pub use thread_delivery::RecordedRelay;
 pub use train::StoredProposal;
 pub mod private;
 
@@ -40,6 +43,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/006-mailbox-limits.sql"),
     include_str!("../migrations/007-gates.sql"),
     include_str!("../migrations/008-train.sql"),
+    include_str!("../migrations/009-thread-delivery.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]

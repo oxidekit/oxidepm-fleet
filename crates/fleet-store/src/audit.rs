@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use fleet_types::{AuditData, AuditEntry, AuditHash, AuditKind, Label, Version};
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -112,6 +114,54 @@ impl Store {
         tx.commit()?;
         Ok(removed)
     }
+}
+
+#[derive(Serialize)]
+pub struct LaneEvent {
+    pub seq: u64,
+    pub at: u64,
+    pub lane: Label,
+    pub kind: AuditKind,
+}
+
+pub(super) fn lane_events(
+    db: &Connection,
+    lanes: &BTreeSet<&str>,
+    start: u64,
+    now: u64,
+) -> Result<Vec<LaneEvent>> {
+    let lanes = serde_json::to_string(lanes).map_err(|_| StoreError::InvalidRecord)?;
+    let mut statement = db.prepare(
+        "WITH relevant AS (
+            SELECT seq, at, payload, prev_hash, hash,
+                   json_extract(CAST(payload AS TEXT), '$.kind') AS kind,
+                   json_extract(CAST(payload AS TEXT), '$.subject') AS subject,
+                   json_extract(CAST(payload AS TEXT), '$.data.lane') AS session_lane
+            FROM audit WHERE at BETWEEN ?1 AND ?2
+         )
+         SELECT seq, at, payload, prev_hash, hash FROM relevant
+         WHERE (kind IN ('recorded','gate.assessed','gate.verdict')
+                AND subject IN (SELECT value FROM json_each(?3)))
+            OR (kind IN ('session.seen','session.lost','session.identity_changed','session.identity_mismatch')
+                AND session_lane IN (SELECT value FROM json_each(?3)))
+         ORDER BY at DESC, seq DESC LIMIT ?4",
+    )?;
+    let mut rows = statement.query(params![start, now, lanes, ROW_LIMIT])?;
+    let mut events = Vec::new();
+    while let Some(row) = rows.next()? {
+        let entry = decode(row)?;
+        let lane = match entry.data {
+            AuditData::Session { lane, .. } => lane,
+            _ => entry.subject,
+        };
+        events.push(LaneEvent {
+            seq: entry.seq,
+            at: entry.at,
+            lane,
+            kind: entry.kind,
+        });
+    }
+    Ok(events)
 }
 
 pub(crate) fn append(

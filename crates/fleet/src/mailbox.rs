@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use clap::{Args, Subcommand};
 use fleet_store::{Delivery, DeliveryState, SendMessage, Store, StoreError};
 use fleet_types::{Label, LaneId, MessageId, MessageKind, MessageTtl, Text};
+use fleetd::mailbox::{delivery, thread as timeline};
 use rustix::fs::{open, Mode, OFlags};
 use serde::Serialize;
 
@@ -104,17 +105,20 @@ pub(super) fn message(
     mut output: impl Write,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match command {
-        MessageCommand::Send(args) => writeln!(
-            output,
-            "{}",
-            store.send_with_limits(args.record()?, now, fleetd::mailbox::limits(root)?)?
-        )?,
+        MessageCommand::Send(args) => {
+            let message = args.record()?;
+            let recipient = message.to.clone();
+            let id = store.send_with_limits(message, now, fleetd::mailbox::limits(root)?)?;
+            refresh_inbox(root, store, &recipient);
+            writeln!(output, "{id}")?;
+        }
         MessageCommand::Ack { id, by } => {
             let status = if store.ack(id, &by, now)? {
                 "acknowledged"
             } else {
                 "already acknowledged"
             };
+            refresh_inbox(root, store, &by);
             writeln!(output, "{id} {status}")?;
         }
         MessageCommand::Show {
@@ -138,7 +142,7 @@ pub(super) fn message(
 }
 
 pub(super) fn inbox(
-    store: &mut Store,
+    state: (&Path, &mut Store),
     recipient: &LaneId,
     now: u64,
     json: bool,
@@ -146,7 +150,9 @@ pub(super) fn inbox(
     limit: usize,
     mut output: impl Write,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let (root, store) = state;
     let rows = store.deliver_inbox(recipient, now, all, limit)?;
+    refresh_inbox(root, store, recipient);
     for thread in store.threads(Some(recipient))? {
         if json {
             eprintln!("{} thread paused: loop suspected", thread.id);
@@ -247,6 +253,22 @@ pub enum ThreadCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Read the messages and events in a local thread.
+    Show {
+        id: MessageId,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Store a relay request for a message in a local inbox.
+    RequestRelay {
+        id: MessageId,
+        #[arg(long)]
+        recipient: LaneId,
+        #[arg(long)]
+        target: Label,
+        #[arg(long)]
+        peer: Label,
+    },
     /// Resume a paused local thread.
     Resume { id: MessageId },
 }
@@ -254,14 +276,15 @@ pub enum ThreadCommand {
 impl ThreadCommand {
     pub(super) fn access(&self) -> Access {
         match self {
-            Self::List { .. } => Access::Read,
-            Self::Resume { .. } => Access::Write,
+            Self::List { .. } | Self::Show { .. } => Access::Read,
+            Self::Resume { .. } | Self::RequestRelay { .. } => Access::Write,
         }
     }
 }
 
 pub(super) fn thread(
     command: ThreadCommand,
+    root: &Path,
     store: &mut Store,
     now: u64,
     mut output: impl Write,
@@ -287,6 +310,25 @@ pub(super) fn thread(
                 }
             }
         }
+        ThreadCommand::Show { id, json } => {
+            let view = timeline::read(store, id, now)?.ok_or("thread is unavailable")?;
+            if json {
+                serde_json::to_writer(&mut output, &view)?;
+                writeln!(output)?;
+            } else {
+                output.write_all(view.render_text().as_bytes())?;
+            }
+        }
+        ThreadCommand::RequestRelay {
+            id,
+            recipient,
+            target,
+            peer,
+        } => {
+            let request = delivery::record_relay(store, id, &recipient, target, peer, now)?;
+            serde_json::to_writer(&mut output, &request)?;
+            writeln!(output)?;
+        }
         ThreadCommand::Resume { id } => {
             if !io::stdin().is_terminal() {
                 return Err("resuming a thread requires an interactive terminal".into());
@@ -294,8 +336,19 @@ pub(super) fn thread(
             if !store.resume_thread(id, now)? {
                 return Err("thread is not paused".into());
             }
+            if let Some(recipients) = store.thread_recipients(id)? {
+                for recipient in &recipients {
+                    refresh_inbox(root, store, recipient);
+                }
+            }
             writeln!(output, "{id} resumed")?;
         }
     }
     Ok(())
+}
+
+fn refresh_inbox(root: &Path, store: &Store, recipient: &LaneId) {
+    if let Err(error) = delivery::publish_inbox(root, store, recipient) {
+        eprintln!("Fleet inbox file: {error}");
+    }
 }

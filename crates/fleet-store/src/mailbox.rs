@@ -1,10 +1,16 @@
+use std::collections::BTreeSet;
+
 use fleet_types::{
-    AuditData, AuditKind, Label, LaneId, Message, MessageId, MessageKind, MessageTtl, Text, Version,
+    AuditData, AuditKind, Label, LaneId, MaskedLabel, Message, MessageId, MessageKind, MessageTtl,
+    Text, Version,
 };
 use rusqlite::{params, Connection, Row, Transaction, TransactionBehavior};
 use serde::Serialize;
 
-use crate::{audit, mailbox_limits, MailboxLimits, Result, Store, StoreError};
+use crate::{
+    audit, mailbox_limits, sessions, LaneEvent, MailboxLimits, Result, Store, StoreError,
+    ThreadState,
+};
 
 const MAX_BATCH: usize = 128;
 const RETRY_SECS: u64 = 120;
@@ -28,18 +34,25 @@ pub enum DeliveryState {
     Expired,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Delivery {
     pub message: Message,
     pub state: DeliveryState,
     pub retries: u8,
     pub delivered_at: Option<u64>,
     pub bound: bool,
-    expires_at: u64,
+    pub expires_at: u64,
+    pub sender_host: Option<Label>,
+    pub sender_account: MaskedLabel,
+}
+
+pub struct ThreadHistory {
+    pub messages: Vec<Delivery>,
+    pub lane_events: Vec<LaneEvent>,
 }
 
 const COLUMNS: &str =
-    "id, recipient, payload, untrusted, created_at, expires_at, state, retries, delivered_at, acked_at, bound";
+    "id, recipient, payload, untrusted, created_at, expires_at, state, retries, delivered_at, acked_at, bound, sender_host, sender_account";
 
 impl Store {
     pub fn send(&mut self, input: SendMessage<impl Into<LaneId>>, now: u64) -> Result<MessageId> {
@@ -86,17 +99,110 @@ impl Store {
             ttl_secs: ttl,
             acked_at: None,
         };
+        let (sender_host, sender_account) =
+            match sessions::sender_identity(&tx, &message.from, now)? {
+                Some((host, account)) => (Some(host), Some(account)),
+                None => (None, None),
+            };
         let payload = serde_json::to_vec(&message).map_err(|_| StoreError::InvalidRecord)?;
         tx.execute(
             "INSERT INTO messages
-                (id, recipient, payload, untrusted, created_at, expires_at, state, retries, bound, deferred, pair_id)
-             VALUES (?1, ?2, ?3, 1, ?4, ?5, 'pending', 0, ?6, ?7, ?8)",
-            params![id.to_string(), message.to.as_str(), payload, now, expires_at, bound, deferred, thread.to_string()],
+                (id, recipient, payload, untrusted, created_at, expires_at, state, retries, bound,
+                 deferred, pair_id, sender_host, sender_account)
+             VALUES (?1, ?2, ?3, 1, ?4, ?5, 'pending', 0, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                id.to_string(),
+                message.to.as_str(),
+                payload,
+                now,
+                expires_at,
+                bound,
+                deferred,
+                thread.to_string(),
+                sender_host.as_ref().map(Label::as_str),
+                sender_account.as_ref().map(MaskedLabel::as_str)
+            ],
         )?;
         log(&tx, &message, &message.from, AuditKind::MessageSent, now)?;
         mailbox_limits::enforce_inbox(&tx, &message.to, now, limits)?;
         tx.commit()?;
         Ok(id)
+    }
+
+    pub fn active_inbox(&self, recipient: &LaneId, now: u64) -> Result<Vec<Delivery>> {
+        select(
+            &self.connection,
+            "recipient=?1 AND deferred=0 AND created_at<=?2 AND expires_at>?2
+             AND state IN ('pending','delivered')",
+            "created_at DESC, id",
+            params![recipient.as_str(), now, MAX_BATCH],
+        )
+    }
+
+    pub fn thread_directory(&self, now: u64) -> Result<Vec<ThreadState>> {
+        let tx = self.connection.unchecked_transaction()?;
+        let rows = select(
+            &tx,
+            "id IN (
+                SELECT id FROM (
+                    SELECT id, row_number() OVER (
+                        PARTITION BY json_extract(CAST(payload AS TEXT), '$.thread')
+                        ORDER BY created_at DESC, id
+                    ) AS position
+                    FROM messages WHERE deferred=0 AND created_at<=?1
+                ) WHERE position=1
+             )",
+            "created_at DESC, id",
+            params![now, MAX_BATCH],
+        )?;
+        let mut threads = Vec::with_capacity(rows.len());
+        for row in rows {
+            let id = row.message.thread;
+            let thread = match mailbox_limits::thread_by_id(&tx, id)? {
+                Some(thread) => thread,
+                None => {
+                    let mut participants = [row.message.from.into(), row.message.to];
+                    participants.sort_unstable();
+                    let [first, second] = participants;
+                    ThreadState {
+                        id,
+                        first,
+                        second,
+                        paused_at: None,
+                    }
+                }
+            };
+            threads.push(thread);
+        }
+        tx.commit()?;
+        Ok(threads)
+    }
+
+    pub fn thread_history(&self, thread: MessageId, now: u64) -> Result<Option<ThreadHistory>> {
+        let tx = self.connection.unchecked_transaction()?;
+        let mut messages = select(
+            &tx,
+            "deferred=0 AND json_extract(CAST(payload AS TEXT), '$.thread')=?1 AND created_at<=?2",
+            "created_at DESC, id",
+            params![thread.to_string(), now, MAX_BATCH],
+        )?;
+        let Some(oldest) = messages.last().map(|row| row.message.created_at) else {
+            return Ok(None);
+        };
+        let mut lanes = BTreeSet::new();
+        for row in &mut messages {
+            if row.state != DeliveryState::Acknowledged && now >= row.expires_at {
+                row.state = DeliveryState::Expired;
+            }
+            lanes.insert(row.message.from.as_str());
+            lanes.insert(row.message.to.as_str());
+        }
+        let lane_events = audit::lane_events(&tx, &lanes, oldest, now)?;
+        tx.commit()?;
+        Ok(Some(ThreadHistory {
+            messages,
+            lane_events,
+        }))
     }
 
     pub fn list_inbox(
@@ -245,6 +351,17 @@ fn decode(row: &Row<'_>) -> Result<Delivery> {
     {
         return Err(StoreError::InvalidRecord);
     }
+    let sender_host = row
+        .get::<_, Option<String>>(11)?
+        .map(Label::new)
+        .transpose()
+        .map_err(|_| StoreError::InvalidRecord)?;
+    let sender_account = row
+        .get::<_, Option<String>>(12)?
+        .map(MaskedLabel::try_from)
+        .transpose()
+        .map_err(|_| StoreError::InvalidRecord)?
+        .unwrap_or_else(MaskedLabel::unknown);
     Ok(Delivery {
         message,
         state,
@@ -252,10 +369,16 @@ fn decode(row: &Row<'_>) -> Result<Delivery> {
         delivered_at,
         bound: row.get(10)?,
         expires_at,
+        sender_host,
+        sender_account,
     })
 }
 
-fn find(db: &Connection, id: MessageId, recipient: &impl AsRef<str>) -> Result<Option<Delivery>> {
+pub(super) fn find(
+    db: &Connection,
+    id: MessageId,
+    recipient: &impl AsRef<str>,
+) -> Result<Option<Delivery>> {
     let query =
         format!("SELECT {COLUMNS} FROM messages WHERE id = ?1 AND recipient = ?2 AND deferred = 0");
     let mut statement = db.prepare(&query)?;

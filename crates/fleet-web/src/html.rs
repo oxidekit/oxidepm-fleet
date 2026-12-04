@@ -1,5 +1,7 @@
 use std::fmt::Write;
 
+use fleet_types::MessageId;
+use fleetd::mailbox::thread::ThreadView;
 use serde_json::Value;
 
 const PAGE: &str = include_str!("assets/index.html");
@@ -127,16 +129,7 @@ pub(crate) fn dashboard(data: &Value) -> String {
     out.push_str("</section>");
 
     section(&mut out, "threads", "Mailbox threads");
-    table(
-        &mut out,
-        &data["threads"],
-        &[
-            ("Thread", "/id"),
-            ("First participant", "/first"),
-            ("Second participant", "/second"),
-            ("Paused at", "/paused_at"),
-        ],
-    );
+    threads(&mut out, &data["threads"]);
     out.push_str("</section>");
 
     section(&mut out, "questions", "Owner questions");
@@ -171,6 +164,44 @@ pub(crate) fn dashboard(data: &Value) -> String {
     );
     out.push_str("</section>");
     finish(out)
+}
+
+pub(crate) fn thread(view: &ThreadView) -> String {
+    let mut out = PAGE.to_owned();
+    section(&mut out, "thread", "Mailbox thread");
+    out.push_str("<pre>");
+    escape(&mut out, &view.render_text());
+    out.push_str("</pre></section>");
+    finish(out)
+}
+
+fn threads(out: &mut String, rows: &Value) {
+    let Some(rows) = rows.as_array().filter(|rows| !rows.is_empty()) else {
+        out.push_str("<p class=\"empty\">No records available</p>");
+        return;
+    };
+    out.push_str("<ul>");
+    for row in rows {
+        out.push_str("<li>");
+        if let Some(id) = row["id"]
+            .as_str()
+            .and_then(|id| id.parse::<MessageId>().ok())
+        {
+            let _ = write!(out, "<a href=\"/threads/{id}\">{id}</a>");
+        } else {
+            value(out, &row["id"]);
+        }
+        out.push_str(" · ");
+        value(out, &row["first"]);
+        out.push_str(" / ");
+        value(out, &row["second"]);
+        if !row["paused_at"].is_null() {
+            out.push_str(" · paused at ");
+            value(out, &row["paused_at"]);
+        }
+        out.push_str("</li>");
+    }
+    out.push_str("</ul>");
 }
 
 pub(crate) fn report(text: &str) -> String {

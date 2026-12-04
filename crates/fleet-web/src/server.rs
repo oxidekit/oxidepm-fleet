@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use fleet_store::private::PrivateDir;
+use fleet_store::{private::PrivateDir, Store, StoreError};
+use fleet_types::MessageId;
+use fleetd::mailbox::thread;
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{HeaderMap, ALLOW, CONTENT_LENGTH, CONTENT_TYPE, HOST, WWW_AUTHENTICATE};
@@ -101,10 +103,9 @@ impl State {
             text(StatusCode::BAD_REQUEST, "Unsupported request target")
         } else if path == "/assets/fleet.css" {
             Reply::ok("text/css; charset=utf-8", CSS)
-        } else if matches!(path, "/" | "/api/dashboard" | "/morning-report") {
+        } else if let Some(page) = Page::for_path(path) {
             let root = self.root.clone();
-            let path = path.to_owned();
-            tokio::task::spawn_blocking(move || dashboard_reply(&root, &path))
+            tokio::task::spawn_blocking(move || page.reply(&root))
                 .await
                 .ok()
                 .flatten()
@@ -133,20 +134,69 @@ fn host_ok(headers: &HeaderMap, port: u16) -> bool {
     name == "127.0.0.1" || name.eq_ignore_ascii_case("localhost")
 }
 
-fn dashboard_reply(root: &Path, path: &str) -> Option<Reply> {
-    if path == "/morning-report" {
-        return Some(match dashboard::morning_report(root).ok()? {
-            Some(report) => Reply::ok("text/html; charset=utf-8", html::report(&report)),
-            None => text(StatusCode::NOT_FOUND, "No recorded morning report"),
-        });
+enum Page {
+    Dashboard { json: bool },
+    MorningReport,
+    Thread { id: MessageId, json: bool },
+}
+
+impl Page {
+    fn for_path(path: &str) -> Option<Self> {
+        match path {
+            "/" => Some(Self::Dashboard { json: false }),
+            "/api/dashboard" => Some(Self::Dashboard { json: true }),
+            "/morning-report" => Some(Self::MorningReport),
+            _ => {
+                let (id, json) = path
+                    .strip_prefix("/threads/")
+                    .map(|id| (id, false))
+                    .or_else(|| path.strip_prefix("/api/threads/").map(|id| (id, true)))?;
+                Some(Self::Thread {
+                    id: id.parse().ok()?,
+                    json,
+                })
+            }
+        }
     }
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
-    let data = dashboard::load(root, now).ok()?;
-    Some(if path == "/" {
-        Reply::ok("text/html; charset=utf-8", html::dashboard(&data))
-    } else {
-        Reply::ok("application/json", serde_json::to_vec(&data).ok()?)
-    })
+
+    fn reply(self, root: &Path) -> Option<Reply> {
+        match self {
+            Self::MorningReport => Some(match dashboard::morning_report(root).ok()? {
+                Some(report) => Reply::ok("text/html; charset=utf-8", html::report(&report)),
+                None => text(StatusCode::NOT_FOUND, "No recorded morning report"),
+            }),
+            Self::Dashboard { json } => {
+                let data = dashboard::load(root, now()?).ok()?;
+                Some(if json {
+                    Reply::ok("application/json", serde_json::to_vec(&data).ok()?)
+                } else {
+                    Reply::ok("text/html; charset=utf-8", html::dashboard(&data))
+                })
+            }
+            Self::Thread { id, json } => {
+                let missing = || text(StatusCode::NOT_FOUND, "Thread is unavailable");
+                let store = match Store::open_read_only(root) {
+                    Ok(store) => store,
+                    Err(StoreError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
+                        return Some(missing())
+                    }
+                    Err(_) => return None,
+                };
+                let Some(view) = thread::read(&store, id, now()?).ok()? else {
+                    return Some(missing());
+                };
+                Some(if json {
+                    Reply::ok("application/json", serde_json::to_vec(&view).ok()?)
+                } else {
+                    Reply::ok("text/html; charset=utf-8", html::thread(&view))
+                })
+            }
+        }
+    }
+}
+
+fn now() -> Option<u64> {
+    Some(SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs())
 }
 
 struct Reply {

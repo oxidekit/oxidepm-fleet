@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use fleet_types::{AuditData, AuditKind, Label, LaneId, MessageId};
-use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
 use crate::{audit, Result, Store, StoreError};
@@ -228,6 +228,10 @@ impl Store {
         Ok(output)
     }
 
+    pub fn thread_recipients(&self, id: MessageId) -> Result<Option<[LaneId; 2]>> {
+        Ok(thread_by_id(&self.connection, id)?.map(|row| [row.first, row.second]))
+    }
+
     pub fn resume_thread(&mut self, id: MessageId, now: u64) -> Result<bool> {
         let tx = self
             .connection
@@ -257,6 +261,30 @@ impl Store {
         tx.commit()?;
         Ok(true)
     }
+}
+
+pub(super) fn thread_by_id(db: &Connection, id: MessageId) -> Result<Option<ThreadState>> {
+    db.query_row(
+        "SELECT low, high, paused_at FROM mailbox_threads WHERE id=?1",
+        [id.to_string()],
+        |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get(2)?,
+            ))
+        },
+    )
+    .optional()?
+    .map(|(low, high, paused_at)| {
+        Ok(ThreadState {
+            id,
+            first: LaneId::new(low).map_err(|_| StoreError::InvalidRecord)?,
+            second: LaneId::new(high).map_err(|_| StoreError::InvalidRecord)?,
+            paused_at,
+        })
+    })
+    .transpose()
 }
 
 fn subject(id: MessageId) -> Result<Label> {

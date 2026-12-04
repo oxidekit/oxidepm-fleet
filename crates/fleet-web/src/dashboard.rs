@@ -204,7 +204,7 @@ fn add_store(data: &mut Value, store: &Store, now: u64) -> Result<()> {
             .map(|row| row.view(sampled_at, 600))
             .collect::<Vec<_>>(),
     )?;
-    data["threads"] = serde_json::to_value(store.threads(None)?)?;
+    data["threads"] = serde_json::to_value(store.thread_directory(now)?)?;
     Ok(())
 }
 

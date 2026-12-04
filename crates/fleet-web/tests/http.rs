@@ -326,3 +326,97 @@ fn seed(root: &Path, now: u64) {
         )
         .unwrap();
 }
+
+#[tokio::test]
+async fn thread_view_serves_an_escaped_snapshot_and_the_same_json_events() {
+    let home = tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir()
+        .unwrap();
+    let mut store = Store::open(home.path(), StoreSettings::default()).unwrap();
+    let recipient: fleet_types::LaneId = "operator".parse().unwrap();
+    let thread = fleet_types::MessageId::new([0x22; 16]);
+    let id = store
+        .send(
+            SendMessage {
+                from: "builder".parse().unwrap(),
+                to: recipient.clone(),
+                kind: MessageKind::Notice,
+                body: fleet_types::Text::from_terminal_input("Ready <sample> & notes\u{1b}[0m")
+                    .unwrap(),
+                thread: Some(thread),
+                ttl_secs: None,
+            },
+            1000,
+        )
+        .unwrap();
+    store
+        .append_audit(
+            1005,
+            "fleet".parse().unwrap(),
+            AuditKind::Recorded,
+            "operator".parse().unwrap(),
+            AuditData::None,
+        )
+        .unwrap();
+    store.ack(id, &recipient, 1010).unwrap();
+    drop(store);
+
+    let listener = Listener::bind(home.path(), "127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let address = listener.address();
+    let key = fs::read_to_string(home.path().join(KEY_FILE)).unwrap();
+    let headers = format!("Host: {address}\r\n{}", bearer(key.trim()));
+    let server = tokio::spawn(listener.serve());
+
+    let response = request(address, "GET", "/", &headers).await;
+    assert!(body(&response, 200).contains(&format!("href=\"/threads/{thread}\"")));
+    let response = request(address, "GET", &format!("/threads/{thread}"), &headers).await;
+    let html = body(&response, 200);
+    assert!(!html.as_bytes().contains(&0x1b));
+    let content = html
+        .split_once("<pre>")
+        .unwrap()
+        .1
+        .split_once("</pre>")
+        .unwrap()
+        .0;
+    assert_eq!(
+        content
+            .replace(&thread.to_string(), "THREAD")
+            .replace(&id.to_string(), "MESSAGE"),
+        include_str!("fixtures/thread.html"),
+    );
+    let api = format!("/api/threads/{thread}");
+    let response = request(address, "GET", &api, &headers).await;
+    let view: Value = serde_json::from_str(body(&response, 200)).unwrap();
+    assert_eq!(
+        view["entries"][0]["body"]["value"],
+        "Ready <sample> & notes"
+    );
+    assert_eq!(view["entries"][0]["untrusted"], true);
+    assert_eq!(view["entries"][1]["kind"], "lane_event");
+    assert_eq!(view["entries"][2]["kind"], "acknowledgment");
+    assert_eq!(
+        body(&request(address, "HEAD", &api, &headers).await, 200),
+        ""
+    );
+    body(&request(address, "POST", &api, &headers).await, 405);
+    body(
+        &request(address, "GET", &api, &format!("Host: {address}\r\n")).await,
+        401,
+    );
+    body(
+        &request(
+            address,
+            "GET",
+            "/threads/00000000000000000000000000000000",
+            &headers,
+        )
+        .await,
+        404,
+    );
+    server.abort();
+    assert!(server.await.unwrap_err().is_cancelled());
+}

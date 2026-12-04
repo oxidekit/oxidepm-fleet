@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use fleet_types::{Activity, AuditData, AuditKind, IdentityResult, Label, SessionRecord};
+use fleet_types::{
+    Activity, AuditData, AuditKind, IdentityResult, Label, MaskedLabel, SessionRecord,
+};
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 
 use crate::{audit, Result, Store, StoreError};
@@ -74,6 +76,34 @@ impl Store {
         tx.commit()?;
         Ok((rows.into_values().collect(), now.max(through)))
     }
+}
+
+pub(super) fn sender_identity(
+    db: &Connection,
+    participant: &Label,
+    now: u64,
+) -> Result<Option<(Label, MaskedLabel)>> {
+    let mut statement = db.prepare("SELECT payload FROM sessions WHERE participant=?1")?;
+    let mut rows = statement.query([participant.as_str()])?;
+    let mut identity = None;
+    while let Some(row) = rows.next()? {
+        let payload: Vec<u8> = row.get(0)?;
+        let session: SessionRecord =
+            serde_json::from_slice(&payload).map_err(|_| StoreError::InvalidRecord)?;
+        if session.beat_at.is_some_and(|at| at <= now)
+            && session.fresh_until.is_some_and(|expiry| now < expiry)
+        {
+            let current = (session.host, session.account_label);
+            if identity
+                .as_ref()
+                .is_some_and(|previous| previous != &current)
+            {
+                return Ok(None);
+            }
+            identity = Some(current);
+        }
+    }
+    Ok(identity)
 }
 
 fn read_sessions(connection: &Connection) -> Result<(BTreeMap<Key, SessionRecord>, u64)> {

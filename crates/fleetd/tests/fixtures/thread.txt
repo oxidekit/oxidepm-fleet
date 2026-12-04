@@ -1,0 +1,10 @@
+Thread FIRST
+1970-01-01 00:16:40 UTC  Message FIRST · [untrusted] · acknowledged
+  desk / runner / n***@d***.com → builder
+  > First <sample>
+  > Next line
+1970-01-01 00:17:00 UTC  Lane builder · recorded
+1970-01-01 00:17:20 UTC  Acknowledged FIRST by builder
+1970-01-01 00:18:00 UTC  Message SECOND · [untrusted] · pending · unacked for 3 minutes
+  unknown / operator / unknown → builder
+  > Human joined

@@ -20,7 +20,8 @@ recent router decisions, quota and presence, holds, gate assessments and
 verdicts, recorded merge proposals, and local mailbox threads. Router
 decisions, gates and proposals each show up to 64 records. Updates are
 visible on a fresh request. Use the Fleet CLI for state changes and
-acknowledgments.
+acknowledgments. Select a mailbox thread to open its timeline.
+[Mailbox threads](threads.md)
 
 Optional inputs are private regular files in `FLEET_HOME`, owned by the
 current user with mode `0600`. Each may be up to 256 KiB.

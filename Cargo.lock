@@ -415,6 +415,7 @@ dependencies = [
  "base64 0.22.1",
  "fleet-store",
  "fleet-types",
+ "fleetd",
  "getrandom 0.4.3",
  "hex",
  "http-body-util",

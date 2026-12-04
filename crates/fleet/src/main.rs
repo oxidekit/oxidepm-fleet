@@ -72,7 +72,7 @@ enum Command {
     },
     /// Serve the local read-only dashboard.
     Web(web::WebArgs),
-    /// List or resume local threads.
+    /// Read and manage local threads.
     Thread {
         #[command(subcommand)]
         command: mailbox::ThreadCommand,
@@ -123,7 +123,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
             return presence::sessions(&open_store(&root, access)?, now, json, output);
         }
         Command::Thread { command } => {
-            mailbox::thread(command, &mut open_store(&root, access)?, now, output)
+            mailbox::thread(command, &root, &mut open_store(&root, access)?, now, output)
         }
         Command::Gate { command } => {
             gate::run(command, &root, &mut open_store(&root, access)?, now, output)
@@ -156,7 +156,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
             all,
             limit,
         } => mailbox::inbox(
-            &mut open_store(&root, access)?,
+            (&root, &mut open_store(&root, access)?),
             &recipient,
             now,
             json,
