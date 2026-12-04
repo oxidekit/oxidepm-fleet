@@ -13,6 +13,7 @@ mod sessions;
 mod train;
 pub use mailbox::{Delivery, DeliveryState, SendMessage};
 pub use observations::{Observation, ObservationTiming};
+pub use train::StoredProposal;
 pub mod private;
 
 use std::io;

@@ -15,6 +15,7 @@ fleet-client = { path = "../fleet-client" }
 fleet-store = { path = "../fleet-store" }
 fleetd = { path = "../fleetd" }
 fleet-types = { path = "../fleet-types" }
+fleet-web = { path = "../fleet-web" }
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -22,4 +23,3 @@ tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "time
 
 [dev-dependencies]
 tempfile.workspace = true
-fleet-web = { path = "../fleet-web" }

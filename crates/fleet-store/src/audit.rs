@@ -61,6 +61,20 @@ impl Store {
         Ok(entries)
     }
 
+    pub fn recent_route_decisions(&self, limit: usize) -> Result<Vec<AuditEntry>> {
+        let mut statement = self.connection.prepare(
+            "SELECT seq, at, payload, prev_hash, hash FROM audit
+             WHERE json_extract(CAST(payload AS TEXT), '$.kind') = 'router.decision'
+             ORDER BY seq DESC LIMIT ?1",
+        )?;
+        let mut rows = statement.query([limit.min(ROW_LIMIT)])?;
+        let mut entries = Vec::new();
+        while let Some(row) = rows.next()? {
+            entries.push(decode(row)?);
+        }
+        Ok(entries)
+    }
+
     /// Remove the expired prefix after verifying the chain. Retention is enabled by store settings.
     pub fn compact(&mut self, now: u64) -> Result<usize> {
         let Some(days) = self.settings.audit_keep_days else {

@@ -10,5 +10,20 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22"
+fleet-store = { path = "../fleet-store" }
+getrandom = "0.4"
+hex.workspace = true
+http-body-util = "0.1"
+hyper = { version = "1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+serde.workspace = true
+subtle = "2.6"
+tokio = { version = "1", features = ["net", "rt", "sync", "time"] }
+toml.workspace = true
 fleet-types = { path = "../fleet-types" }
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { version = "1", features = ["io-util", "macros"] }

@@ -7,6 +7,7 @@ mod presence;
 mod route;
 mod train;
 mod watchers;
+mod web;
 
 use std::io;
 use std::path::PathBuf;
@@ -69,6 +70,8 @@ enum Command {
         #[command(subcommand)]
         command: presence::IdentityCommand,
     },
+    /// Serve the local read-only dashboard.
+    Web(web::WebArgs),
     /// List or resume local threads.
     Thread {
         #[command(subcommand)]
@@ -96,7 +99,7 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
-            Self::Sessions { .. } | Self::Watch(_) => Access::Read,
+            Self::Sessions { .. } | Self::Watch(_) | Self::Web(_) => Access::Read,
             Self::Identity { command } => command.access(),
             Self::Hold { command } => command.access(),
             Self::Gate { command } => command.access(),
@@ -115,6 +118,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let now = unix_now()?;
     let output = io::stdout().lock();
     match command {
+        Command::Web(args) => web::run(args, &root, output).map_err(Into::into),
         Command::Sessions { json } => {
             return presence::sessions(&open_store(&root, access)?, now, json, output);
         }

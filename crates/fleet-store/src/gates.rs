@@ -81,6 +81,19 @@ impl Store {
         gate(&self.connection, key)
     }
 
+    pub fn recent_gates(&self, limit: usize) -> Result<Vec<GateRecord>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT payload FROM gates ORDER BY rowid DESC LIMIT ?1")?;
+        let mut rows = statement.query([limit.min(256)])?;
+        let mut records = Vec::new();
+        while let Some(row) = rows.next()? {
+            let payload: Vec<u8> = row.get(0)?;
+            records.push(serde_json::from_slice(&payload).map_err(|_| StoreError::InvalidRecord)?);
+        }
+        Ok(records)
+    }
+
     pub fn gate_sampling(&self, project: &Label) -> Result<Sampling> {
         sampling(&self.connection, project)
     }
