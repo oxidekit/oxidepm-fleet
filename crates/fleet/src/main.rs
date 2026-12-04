@@ -5,6 +5,7 @@ mod hold;
 mod mailbox;
 mod presence;
 mod route;
+mod train;
 
 use std::io;
 use std::path::PathBuf;
@@ -44,6 +45,11 @@ enum Command {
     Gate {
         #[command(subcommand)]
         command: gate::GateCommand,
+    },
+    /// Plan applier slots and local merge proposals.
+    Train {
+        #[command(subcommand)]
+        command: train::TrainCommand,
     },
     /// View holds or request a confirmed hold change.
     Hold {
@@ -91,6 +97,7 @@ impl Command {
             Self::Identity { command } => command.access(),
             Self::Hold { command } => command.access(),
             Self::Gate { command } => command.access(),
+            Self::Train { command } => command.access(),
             Self::Thread { command } => command.access(),
             Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } | Self::Route(_) => {
                 Access::Write
@@ -114,6 +121,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
         Command::Gate { command } => {
             gate::run(command, &root, &mut open_store(&root, access)?, now, output)
         }
+        Command::Train { command } => train::run(command, &open_store(&root, access)?, output),
         Command::Hold { command } => hold::run(command, &root, now, output),
         Command::Identity { command } => presence::identity(command, &root, now, output),
         Command::Route(args) => {

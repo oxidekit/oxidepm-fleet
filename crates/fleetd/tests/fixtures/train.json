@@ -1,0 +1,36 @@
+{
+  "config": {
+    "applier_slots": 3,
+    "batch_size": 2,
+    "areas": {
+      "storage": ["crates/store/**"],
+      "docs": ["docs/**"],
+      "cli": ["crates/cli/**"]
+    }
+  },
+  "plans": [
+    { "lane": "later-docs", "roadmap_order": 50, "paths": ["docs/later.md"], "phase": {"kind": "ready"} },
+    { "lane": "first-docs", "roadmap_order": 30, "paths": ["docs/first.md"], "phase": {"kind": "ready"} },
+    { "lane": "queued-storage", "roadmap_order": 10, "paths": ["crates/store/item.rs"], "phase": {"kind": "ready"} },
+    { "lane": "queued-cli", "roadmap_order": 40, "paths": ["crates/cli/main.rs"], "phase": {"kind": "ready"} },
+    { "lane": "applying-storage", "roadmap_order": 20, "paths": ["crates/store/lib.rs"], "phase": {"kind": "applying"} },
+    { "lane": "merged-docs", "roadmap_order": 60, "paths": ["docs/merged.md"], "phase": {"kind": "finished", "revision": "docs-rev"} },
+    { "lane": "finished-cli", "roadmap_order": 80, "paths": ["crates/cli/lib.rs"], "phase": {"kind": "finished", "revision": "cli-rev"} },
+    { "lane": "finished-storage", "roadmap_order": 70, "paths": ["crates/store/lib.rs"], "phase": {"kind": "finished", "revision": "store-rev"} }
+  ],
+  "review": {
+    "project": "sample",
+    "integration_ref": "refs/heads/main",
+    "integration_tip": "base",
+    "branches": [
+      {"lane": "merged-docs", "branch": "refs/heads/merged-docs", "tip": "docs-rev", "integrated_revision": "docs-rev", "clean": true},
+      {"lane": "finished-cli", "branch": "refs/heads/finished-cli", "tip": "cli-rev", "review": {"name": "refs/review/finished-cli", "tip": "cli-rev"}, "clean": true},
+      {"lane": "finished-storage", "branch": "refs/heads/finished-storage", "tip": "store-rev", "review": {"name": "refs/review/finished-storage", "tip": "store-rev"}, "clean": true}
+    ],
+    "checks": [
+      {"base": "base", "members": [{"lane":"finished-storage","revision":"store-rev"}, {"lane":"finished-cli","revision":"cli-rev"}], "outcome": "failed", "evidence": "joint-failure"},
+      {"base": "base", "members": [{"lane":"finished-storage","revision":"store-rev"}], "outcome": "passed", "evidence": "storage-pass"},
+      {"base": "base", "members": [{"lane":"finished-cli","revision":"cli-rev"}], "outcome": "failed", "evidence": "cli-failure"}
+    ]
+  }
+}

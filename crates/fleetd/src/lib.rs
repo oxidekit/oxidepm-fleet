@@ -1,10 +1,12 @@
 include!("../../../platform.rs");
 
+pub mod areas;
 pub mod gate;
 pub mod holds;
 pub mod mailbox;
 pub mod presence;
 pub mod router;
+pub mod train;
 
 use std::{env, io, path::PathBuf};
 

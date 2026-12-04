@@ -10,6 +10,7 @@ mod mailbox_limits;
 pub use mailbox_limits::{MailboxLimits, ThreadState};
 mod observations;
 mod sessions;
+mod train;
 pub use mailbox::{Delivery, DeliveryState, SendMessage};
 pub use observations::{Observation, ObservationTiming};
 pub mod private;
@@ -37,6 +38,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/005-holds.sql"),
     include_str!("../migrations/006-mailbox-limits.sql"),
     include_str!("../migrations/007-gates.sql"),
+    include_str!("../migrations/008-train.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]

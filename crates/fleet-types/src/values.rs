@@ -472,6 +472,12 @@ impl<const N: usize> JsonSchema for Hex<N> {
 #[serde(try_from = "String", into = "String")]
 pub struct ScopePath(String);
 
+impl ScopePath {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 impl TryFrom<String> for ScopePath {
     type Error = ValidationError;
 
