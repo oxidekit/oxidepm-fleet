@@ -1,5 +1,7 @@
 include!("../../../platform.rs");
 
+mod gates;
+pub use gates::*;
 mod holds;
 pub use holds::*;
 mod records;

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fleet project gate policy",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "large_diff_lines": {"type": "integer", "minimum": 0, "default": 500},
+    "sample_every": {"type": "integer", "minimum": 1, "maximum": 4294967295, "default": 5},
+    "all_high": {"type": "boolean", "default": false},
+    "high_required": {"enum": ["gates", "one-review", "extra"], "default": "gates"},
+    "low_required": {"enum": ["none", "gates", "one-review", "extra"], "default": "gates"},
+    "high_paths": {"type": "array", "items": {"type": "string"}},
+    "low_paths": {"type": "array", "items": {"type": "string"}}
+  }
+}

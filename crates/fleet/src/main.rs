@@ -1,5 +1,6 @@
 include!("../../../platform.rs");
 
+mod gate;
 mod hold;
 mod mailbox;
 mod presence;
@@ -39,6 +40,11 @@ enum Command {
     },
     /// Publish activity for a configured local participant.
     Beat(presence::BeatArgs),
+    /// Assess a diff and record local gate evidence.
+    Gate {
+        #[command(subcommand)]
+        command: gate::GateCommand,
+    },
     /// View holds or request a confirmed hold change.
     Hold {
         #[command(subcommand)]
@@ -84,6 +90,7 @@ impl Command {
             Self::Sessions { .. } => Access::Read,
             Self::Identity { command } => command.access(),
             Self::Hold { command } => command.access(),
+            Self::Gate { command } => command.access(),
             Self::Thread { command } => command.access(),
             Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } | Self::Route(_) => {
                 Access::Write
@@ -103,6 +110,9 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
         Command::Thread { command } => {
             mailbox::thread(command, &mut open_store(&root, access)?, now, output)
+        }
+        Command::Gate { command } => {
+            gate::run(command, &root, &mut open_store(&root, access)?, now, output)
         }
         Command::Hold { command } => hold::run(command, &root, now, output),
         Command::Identity { command } => presence::identity(command, &root, now, output),

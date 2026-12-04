@@ -411,6 +411,10 @@ pub enum AuditKind {
     ThreadPaused,
     #[serde(rename = "thread.resumed")]
     ThreadResumed,
+    #[serde(rename = "gate.assessed")]
+    GateAssessed,
+    #[serde(rename = "gate.verdict")]
+    GateVerdict,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -424,6 +428,18 @@ pub enum AuditData {
         chosen: Option<Label>,
         candidates: u64,
         eligible: u64,
+    },
+    Gate {
+        project: Label,
+        revision: Label,
+        tier: Tier,
+        required: RequiredGate,
+        sampled: bool,
+        interval: u32,
+        round: u32,
+        evidence: Option<Label>,
+        verdict: Option<Verdict>,
+        checks_passed: Option<bool>,
     },
     MailboxLimit {
         recipient: LaneId,

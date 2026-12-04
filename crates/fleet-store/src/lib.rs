@@ -1,6 +1,8 @@
 include!("../../../platform.rs");
 
 mod audit;
+mod gates;
+pub use gates::Sampling;
 mod holds;
 pub use holds::RoutingInputs;
 mod mailbox;
@@ -34,6 +36,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/004-sessions.sql"),
     include_str!("../migrations/005-holds.sql"),
     include_str!("../migrations/006-mailbox-limits.sql"),
+    include_str!("../migrations/007-gates.sql"),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -63,6 +66,18 @@ pub enum StoreError {
     MessageId,
     #[error("sender {0} is over the mailbox rate limit")]
     MailboxRateLimited(fleet_types::Label),
+    #[error("gate assessment is unavailable")]
+    GateUnavailable,
+    #[error("revision already has a different gate assessment")]
+    GateConflict,
+    #[error("a merged revision is closed")]
+    GateClosed,
+    #[error("the next check needs a new evidence reference")]
+    GateEvidenceUsed,
+    #[error("the required checks have not passed")]
+    GateChecks,
+    #[error("independent checkers must be distinct and differ from the author")]
+    GateIndependence,
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;

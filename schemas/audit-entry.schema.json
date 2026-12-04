@@ -122,6 +122,77 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "gate"
+            },
+            "checks_passed": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interval": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "project": {
+              "$ref": "#/$defs/Label"
+            },
+            "required": {
+              "$ref": "#/$defs/RequiredGate"
+            },
+            "revision": {
+              "$ref": "#/$defs/Label"
+            },
+            "round": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "sampled": {
+              "type": "boolean"
+            },
+            "tier": {
+              "$ref": "#/$defs/Tier"
+            },
+            "verdict": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Verdict"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "project",
+            "revision",
+            "tier",
+            "required",
+            "sampled",
+            "interval",
+            "round"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "mailbox_limit"
             },
             "count": {
@@ -258,7 +329,9 @@
         "msg.rate_limited",
         "msg.inbox_limit",
         "thread.paused",
-        "thread.resumed"
+        "thread.resumed",
+        "gate.assessed",
+        "gate.verdict"
       ]
     },
     "Hex32": {
@@ -296,6 +369,15 @@
       "minLength": 1,
       "pattern": "^[a-z0-9._-]+$"
     },
+    "RequiredGate": {
+      "type": "string",
+      "enum": [
+        "none",
+        "gates",
+        "one-review",
+        "extra"
+      ]
+    },
     "Text256": {
       "type": "object",
       "properties": {
@@ -328,6 +410,20 @@
       "required": [
         "value",
         "untrusted"
+      ]
+    },
+    "Tier": {
+      "type": "string",
+      "enum": [
+        "low",
+        "high"
+      ]
+    },
+    "Verdict": {
+      "type": "string",
+      "enum": [
+        "merge",
+        "hold"
       ]
     },
     "Version": {

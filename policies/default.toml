@@ -1,0 +1,16 @@
+large_diff_lines = 500
+sample_every = 5
+all_high = false
+high_required = "gates"
+low_required = "gates"
+high_paths = [
+  "**/*.rs", "**/*.c", "**/*.h", "**/*.cpp", "**/*.hpp", "**/*.so",
+  "**/engine/**", "**/native/**", "**/release/**", "**/signing/**",
+  "**/network/**", "**/networking/**", "**/security/**",
+  "**/config/**", "**/plugins/**", "**/adapters/**",
+  "**/.github/**", "**/Cargo.toml", "**/Cargo.lock", "**/*policy*.toml",
+]
+low_paths = [
+  "**/*.md", "**/*.txt", "**/*.rst", "**/docs/**", "**/fixtures/**",
+  "**/testdata/**",
+]
