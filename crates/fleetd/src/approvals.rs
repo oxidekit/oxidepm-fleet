@@ -105,7 +105,7 @@ impl ApprovalInbox {
         let Response::Approval { approval } = reply.response else {
             return Err(ApprovalError::Refused);
         };
-        Ok(approval)
+        Ok(*approval)
     }
 
     fn exchange(&self, request: Value) -> io::Result<Reply> {
@@ -189,7 +189,7 @@ struct Reply {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Response {
     Approval {
-        approval: Approval,
+        approval: Box<Approval>,
     },
     #[serde(other)]
     Other,
