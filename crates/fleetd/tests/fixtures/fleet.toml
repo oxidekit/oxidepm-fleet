@@ -1,0 +1,30 @@
+[[account]]
+label = "slot-a"
+owner = "operator"
+
+[[account]]
+label = "slot-b"
+owner = "operator"
+
+[[agent]]
+id = "thorough"
+vendor = "example"
+cli = "runner"
+model = "extended"
+capabilities = ["rust", "docs"]
+cost_class = "mid"
+account = "slot-a"
+
+[[agent]]
+id = "quick"
+vendor = "example"
+cli = "runner"
+model = "small"
+capabilities = ["rust"]
+cost_class = "low"
+account = "slot-b"
+
+[[project]]
+name = "sample"
+owner = "operator"
+allowed_agents = ["thorough", "quick"]

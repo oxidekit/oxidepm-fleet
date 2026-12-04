@@ -87,6 +87,41 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "route"
+            },
+            "candidates": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "chosen": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "eligible": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "candidates",
+            "eligible"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "mailbox"
             },
             "body_bytes": {
@@ -121,7 +156,8 @@
         "msg.acked",
         "msg.expired",
         "observation.stale",
-        "observation.recovered"
+        "observation.recovered",
+        "router.decision"
       ]
     },
     "Hex32": {

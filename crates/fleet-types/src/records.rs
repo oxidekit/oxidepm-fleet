@@ -30,11 +30,28 @@ labels!(LaneState {
     Done,
     Failed
 });
-labels!(CostClass {
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum CostClass {
     Low,
     Standard,
-    High
-});
+    High,
+}
+
+impl std::str::FromStr for CostClass {
+    type Err = ValidationError;
+
+    fn from_str(value: &str) -> ValidationResult<Self> {
+        match value {
+            "low" => Ok(Self::Low),
+            "mid" | "standard" => Ok(Self::Standard),
+            "high" => Ok(Self::High),
+            _ => Err(ValidationError::Format),
+        }
+    }
+}
 labels!(Tier { Low, High });
 labels!(RequiredGate {
     None,
@@ -371,6 +388,8 @@ pub enum AuditKind {
     ObservationStale,
     #[serde(rename = "observation.recovered")]
     ObservationRecovered,
+    #[serde(rename = "router.decision")]
+    RouterDecision,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -379,6 +398,11 @@ pub enum AuditData {
     None,
     Count {
         count: u64,
+    },
+    Route {
+        chosen: Option<Label>,
+        candidates: u64,
+        eligible: u64,
     },
     Mailbox {
         from: Label,

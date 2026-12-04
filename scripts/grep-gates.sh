@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+check_absent() {
+    if grep -REn --include="*.rs" --exclude="tests.rs" --exclude="*_test.rs" -- "$1" "$2"; then
+        echo "prohibited reference in $2" >&2
+        return 1
+    else
+        status=$?
+        [ "$status" -eq 1 ]
+    fi
+}
+
+check_absent '\.credentials|token|api_key|Authorization' crates/fleetd/src/router

@@ -2,6 +2,7 @@ include!("../../../platform.rs");
 
 mod mailbox;
 mod presence;
+mod route;
 
 use std::env;
 use std::io;
@@ -29,6 +30,8 @@ enum Command {
         #[command(subcommand)]
         command: MessageCommand,
     },
+    /// Propose an agent from the project’s accounts.
+    Route(route::RouteArgs),
     /// Import a lane document from a local fixture.
     Observe {
         #[arg(long)]
@@ -58,7 +61,9 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
-            Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } => Access::Write,
+            Self::Inbox { .. } | Self::Beat(_) | Self::Observe { .. } | Self::Route(_) => {
+                Access::Write
+            }
         }
     }
 }
@@ -91,6 +96,9 @@ fn run(command: Command) -> Result<(), Box<dyn std::error::Error>> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let output = io::stdout().lock();
     match command {
+        Command::Route(args) => {
+            route::run(args, &root, &mut open_store(&root, access)?, now, output)
+        }
         Command::Observe { fixture } => {
             let source = fleet_client::FixtureSource::new(fixture, None);
             let mut store = open_store(&root, access)?;
