@@ -45,8 +45,19 @@ def resolve_commit(repo, ref):
 
 def drift(args):
     commit = resolve_commit(args.repo, args.ref)
-    failed = False
-    for path in load_pin()[1]:
+    _, paths = load_pin()
+    upstream_paths = git(
+        args.repo, "ls-tree", "-rz", "--name-only", commit, "--", "ui-web/schemas/"
+    ).stdout.decode().split("\0")
+    extra = {
+        path for path in upstream_paths
+        if PurePosixPath(path).parent.as_posix() == "ui-web/schemas"
+        and path.endswith(".schema.json")
+    }.difference(paths)
+    for path in sorted(extra):
+        print(f"added {path}")
+    failed = bool(extra)
+    for path in paths:
         upstream = git(args.repo, "show", f"{commit}:{path}", check=False)
         if upstream.returncode:
             print(f"missing {path}")

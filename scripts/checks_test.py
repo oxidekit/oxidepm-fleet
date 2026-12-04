@@ -90,11 +90,22 @@ class CheckTests(unittest.TestCase):
             self.assertIn(f"sample.txt:{line} {rule}", result.stdout)
             self.assertNotIn(value, result.stdout)
 
-    def test_drift_refuses_changed_and_missing_schemas(self):
+    def write_pinned_schemas(self):
         for path in (ROOT / "contract/PINNED").read_text().splitlines()[1:]:
             target = self.repo / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((ROOT / "contract/schemas" / target.name).read_bytes())
+    def test_drift_refuses_an_added_schema(self):
+        self.write_pinned_schemas()
+        (self.repo / "ui-web/schemas/extra.schema.json").write_text("{}\n")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-qm", "Add schemas")
+        result = check("drift", self.repo, "HEAD")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("added ui-web/schemas/extra.schema.json", result.stdout)
+
+    def test_drift_refuses_changed_and_missing_schemas(self):
+        self.write_pinned_schemas()
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-qm", "Add schemas")
         self.assertEqual(check("drift", self.repo, "HEAD").returncode, 0)
