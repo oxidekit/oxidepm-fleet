@@ -7,6 +7,7 @@ pub mod mailbox;
 pub mod presence;
 pub mod router;
 pub mod train;
+pub mod watchers;
 
 use std::{env, io, path::PathBuf};
 

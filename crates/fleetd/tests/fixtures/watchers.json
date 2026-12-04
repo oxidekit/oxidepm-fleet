@@ -1,0 +1,360 @@
+{
+  "project": "sample",
+  "policy": {
+    "plans_per_slot": 2,
+    "planner_idle_secs": 10,
+    "loop_attempts": 3,
+    "stale_after_secs": 5
+  },
+  "frames": [
+    {
+      "at": 100,
+      "free_slots": 2,
+      "ready_plans": 3,
+      "planner_ran": true,
+      "events": [
+        {
+          "kind": "rejected",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "attempt": "try-1"
+        }
+      ],
+      "lanes": [
+        {
+          "lane": "docs",
+          "view": {
+            "at": 100,
+            "value": {
+              "state": "done",
+              "revision": "docs-rev"
+            }
+          },
+          "git": {
+            "at": 100,
+            "value": {
+              "branch": "refs/heads/docs",
+              "tip": "other-rev",
+              "integration": {
+                "kind": "unmerged"
+              },
+              "clean": false
+            }
+          },
+          "dashboard": {
+            "at": 100,
+            "value": {
+              "state": "running",
+              "revision": "docs-rev"
+            }
+          },
+          "ledger": {
+            "at": 95,
+            "value": {
+              "state": "done",
+              "revision": "old-rev"
+            }
+          }
+        },
+        {
+          "lane": "build",
+          "view": {
+            "at": 100,
+            "value": {
+              "state": "running",
+              "revision": "build-rev"
+            }
+          },
+          "git": {
+            "at": 100,
+            "value": {
+              "branch": "refs/heads/build",
+              "tip": "build-rev",
+              "integration": {
+                "kind": "merged",
+                "commit": "build-merge"
+              },
+              "clean": true
+            }
+          },
+          "dashboard": {
+            "at": 100,
+            "value": {
+              "state": "running",
+              "revision": "build-rev"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "at": 101,
+      "free_slots": 2,
+      "ready_plans": 3,
+      "events": [
+        {
+          "kind": "requeued",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "attempt": "try-1"
+        },
+        {
+          "kind": "rejected",
+          "lane": "storage",
+          "branch": "refs/heads/other",
+          "attempt": "try-2"
+        }
+      ],
+      "lanes": [
+        {
+          "lane": "docs",
+          "view": {
+            "at": 100,
+            "value": {
+              "state": "done",
+              "revision": "docs-rev"
+            }
+          },
+          "git": {
+            "at": 100,
+            "value": {
+              "branch": "refs/heads/docs",
+              "tip": "other-rev",
+              "integration": {
+                "kind": "unmerged"
+              },
+              "clean": false
+            }
+          },
+          "dashboard": {
+            "at": 100,
+            "value": {
+              "state": "running",
+              "revision": "docs-rev"
+            }
+          },
+          "ledger": {
+            "at": 95,
+            "value": {
+              "state": "done",
+              "revision": "old-rev"
+            }
+          }
+        },
+        {
+          "lane": "build",
+          "view": {
+            "at": 100,
+            "value": {
+              "state": "running",
+              "revision": "build-rev"
+            }
+          },
+          "git": {
+            "at": 100,
+            "value": {
+              "branch": "refs/heads/build",
+              "tip": "build-rev",
+              "integration": {
+                "kind": "merged",
+                "commit": "build-merge"
+              },
+              "clean": true
+            }
+          },
+          "dashboard": {
+            "at": 100,
+            "value": {
+              "state": "running",
+              "revision": "build-rev"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "at": 102,
+      "free_slots": 2,
+      "ready_plans": 4,
+      "events": [
+        {
+          "kind": "requeued",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "attempt": "try-2"
+        }
+      ],
+      "lanes": [
+        {
+          "lane": "docs",
+          "view": {
+            "at": 102,
+            "value": {
+              "state": "done",
+              "revision": "docs-rev"
+            },
+            "stale": true
+          },
+          "git": {
+            "at": 102,
+            "value": {
+              "branch": "refs/heads/docs",
+              "tip": "docs-rev",
+              "integration": {
+                "kind": "unknown"
+              },
+              "clean": true
+            }
+          },
+          "dashboard": {
+            "at": 100,
+            "value": {
+              "state": "running",
+              "revision": "docs-rev"
+            }
+          },
+          "ledger": {
+            "at": 95,
+            "value": {
+              "state": "done",
+              "revision": "old-rev"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "at": 103,
+      "free_slots": 2,
+      "ready_plans": 4,
+      "events": [
+        {
+          "kind": "rejected",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "attempt": "try-3"
+        }
+      ],
+      "lanes": [
+        {
+          "lane": "docs",
+          "view": {
+            "at": 103,
+            "value": {
+              "state": "done",
+              "revision": "docs-rev"
+            }
+          },
+          "git": {
+            "at": 103,
+            "value": {
+              "branch": "refs/heads/docs",
+              "tip": "docs-rev",
+              "integration": {
+                "kind": "unknown"
+              },
+              "clean": true
+            }
+          },
+          "dashboard": {
+            "at": 103,
+            "value": {
+              "state": "done",
+              "revision": "docs-rev"
+            }
+          },
+          "ledger": {
+            "at": 103,
+            "value": {
+              "state": "done",
+              "revision": "docs-rev"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "at": 110,
+      "free_slots": 2,
+      "ready_plans": 4,
+      "events": [
+        {
+          "kind": "rejected",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "attempt": "try-4"
+        }
+      ]
+    },
+    {
+      "at": 111,
+      "free_slots": 2,
+      "ready_plans": 4,
+      "events": [
+        {
+          "kind": "merged",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "diff": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "kind": "reverted",
+          "diff": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ]
+    },
+    {
+      "at": 112,
+      "free_slots": 2,
+      "ready_plans": 3,
+      "planner_ran": true,
+      "events": [
+        {
+          "kind": "reverted",
+          "diff": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ]
+    },
+    {
+      "at": 113,
+      "free_slots": 2,
+      "ready_plans": 4,
+      "events": [
+        {
+          "kind": "merged",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "diff": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ]
+    },
+    {
+      "at": 114,
+      "free_slots": 2,
+      "ready_plans": 4,
+      "events": [
+        {
+          "kind": "reverted",
+          "diff": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ]
+    },
+    {
+      "at": 115,
+      "free_slots": 2,
+      "ready_plans": 4,
+      "events": [
+        {
+          "kind": "merged",
+          "lane": "storage",
+          "branch": "refs/heads/store",
+          "diff": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "kind": "reverted",
+          "diff": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ]
+    }
+  ]
+}

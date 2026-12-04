@@ -6,6 +6,7 @@ mod mailbox;
 mod presence;
 mod route;
 mod train;
+mod watchers;
 
 use std::io;
 use std::path::PathBuf;
@@ -51,6 +52,8 @@ enum Command {
         #[command(subcommand)]
         command: train::TrainCommand,
     },
+    /// Replay a recorded history and show conditions as they change.
+    Watch(watchers::WatchArgs),
     /// View holds or request a confirmed hold change.
     Hold {
         #[command(subcommand)]
@@ -93,7 +96,7 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
-            Self::Sessions { .. } => Access::Read,
+            Self::Sessions { .. } | Self::Watch(_) => Access::Read,
             Self::Identity { command } => command.access(),
             Self::Hold { command } => command.access(),
             Self::Gate { command } => command.access(),
@@ -122,6 +125,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
             gate::run(command, &root, &mut open_store(&root, access)?, now, output)
         }
         Command::Train { command } => train::run(command, &open_store(&root, access)?, output),
+        Command::Watch(args) => watchers::run(args, output),
         Command::Hold { command } => hold::run(command, &root, now, output),
         Command::Identity { command } => presence::identity(command, &root, now, output),
         Command::Route(args) => {
