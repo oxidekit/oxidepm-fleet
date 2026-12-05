@@ -19,3 +19,19 @@ check_absent '(/dev/(tty|pts)|stdout\(|stderr\(|print(ln)?!|(^|[^[:alnum:]_])(tm
 check_absent '(session_id|api_key|access_token|refresh_token|Authorization|Command::new|process::Command)' crates/fleet-fed/src/export.rs
 check_absent '(session_id|api_key|access_token|refresh_token|Authorization|Command::new|process::Command)' crates/fleet-fed/src/handoff
 check_absent 'approval\.decide|agent\.sock' crates/fleetd/src/approvals.rs
+
+# The named reminder is the only reference to publishing through Git.
+check_bundle_commands() {
+    status=0
+    git_commands=$(grep -REn --include="*.rs" \
+        'git[[:space:]]+(push|send-pack|receive-pack|tag)([[:space:][:punct:]]|$)|"(push|send-pack|receive-pack|tag)"' \
+        crates/fleet-fed/src crates/fleet/src/handoff_bundle.rs) || status=$?
+    [ "$status" -le 1 ] || return "$status"
+    if printf '%s\n' "$git_commands" | grep -vE \
+        '^crates/fleet-fed/src/bundle/mod\.rs:[0-9]+:pub const PUSH_REMINDER: &str = "[^"]*";$' | grep .; then
+        echo "prohibited Git command in Fleet hand-off sources" >&2
+        return 1
+    fi
+}
+check_bundle_commands
+check_absent '(session_id|api_key|access_token|refresh_token|Authorization)' crates/fleet-fed/src/bundle

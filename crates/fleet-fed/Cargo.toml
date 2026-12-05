@@ -15,12 +15,12 @@ ed25519-dalek = "3"
 fleet-store = { path = "../fleet-store" }
 fleet-types = { path = "../fleet-types" }
 getrandom.workspace = true
+globset = "0.4.18"
+rustix = { workspace = true, features = ["event"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 zeroize = "1"
-
-[dev-dependencies]
-tempfile.workspace = true

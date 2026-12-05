@@ -305,6 +305,43 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "bundle"
+            },
+            "digest": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Hex32"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "peer": {
+              "$ref": "#/$defs/Label"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "peer"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "mailbox"
             },
             "body_bytes": {
@@ -357,7 +394,10 @@
         "handoff.received",
         "handoff.requested",
         "handoff.granted",
-        "handoff.revoked"
+        "handoff.revoked",
+        "handoff.bundle-created",
+        "handoff.bundle-verified",
+        "handoff.bundle-rejected"
       ]
     },
     "Hex32": {

@@ -16,6 +16,9 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Subcommand)]
 pub enum HandoffCommand {
+    /// Create or verify a local Git bundle for a hand-off.
+    #[command(subcommand)]
+    Bundle(crate::handoff_bundle::BundleCommand),
     /// Sign an offer for an enrolled peer.
     Offer(OfferArgs),
     /// Recover an offer from the local outbox.
@@ -72,6 +75,7 @@ fn scope_path(value: &str) -> fleet_types::ValidationResult<ScopePath> {
 pub fn run(command: HandoffCommand, root: &Path, now: u64, mut out: impl Write) -> Result<()> {
     let home = PrivateDir::open(root)?;
     match command {
+        HandoffCommand::Bundle(command) => crate::handoff_bundle::run(command, &home, now, out)?,
         HandoffCommand::Offer(args) => {
             let registry = Registry::load(&home)?;
             let scope = HandoffScope {

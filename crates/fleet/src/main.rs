@@ -3,6 +3,7 @@ include!("../../../platform.rs");
 mod federation;
 mod gate;
 mod handoff;
+mod handoff_bundle;
 mod hold;
 mod mailbox;
 mod presence;

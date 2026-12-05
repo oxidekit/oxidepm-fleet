@@ -425,6 +425,12 @@ pub enum AuditKind {
     HandoffGranted,
     #[serde(rename = "handoff.revoked")]
     HandoffRevoked,
+    #[serde(rename = "handoff.bundle-created")]
+    BundleCreated,
+    #[serde(rename = "handoff.bundle-verified")]
+    BundleVerified,
+    #[serde(rename = "handoff.bundle-rejected")]
+    BundleRejected,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -470,6 +476,11 @@ pub enum AuditData {
     Handoff {
         peer: Label,
         digest: AuditHash,
+    },
+    Bundle {
+        peer: Label,
+        digest: Option<AuditHash>,
+        reason: Option<Label>,
     },
     Mailbox {
         from: Label,
