@@ -26,3 +26,12 @@ the source at `/work`, private writable build and temporary directories,
 a Cargo registry cache and a Python environment with the contract test
 dependency. The container runs the tests and scanners. Run formatting and
 Clippy on the host. Pass the Git range to the container with `FLEET_GATE_RANGE`.
+
+## Contributor agreement
+
+Fleet is source-available under the Functional Source License (see
+[LICENSE.md](LICENSE.md)). Before a pull request from outside the project can be
+merged, its author signs the [Contributor License Agreement](CLA.md) once, by
+commenting on the pull request with the sentence the CLA check asks for.
+`ci/cla.yml` is the recipe for that check; it becomes `.github/workflows/cla.yml`
+when the repository is published.
