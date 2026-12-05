@@ -33,6 +33,14 @@
     "presence": {
       "$ref": "#/$defs/SessionList256"
     },
+    "push_block_lines": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
+    },
     "push_blocked": {
       "type": [
         "boolean",

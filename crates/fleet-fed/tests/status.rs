@@ -126,7 +126,7 @@ fn status_fields_are_an_allow_list() {
         "health.json",
         &serde_json::to_vec(&json!({
             "schema": 1, "observed_at": now, "health": "degraded",
-            "push_blocked": true, "surviving_processes": 3
+            "push_blocked": true, "push_block_lines": 2, "surviving_processes": 3
         }))
         .unwrap(),
     )
@@ -143,7 +143,7 @@ fn status_fields_are_an_allow_list() {
                     "state": "busy", "model": null, "account_label": null,
                     "identity": "match", "identity_checked_at": null, "beat_at": now
                 }],
-                "health": "degraded", "guard": "held", "push_blocked": true,
+                "health": "degraded", "guard": "held", "push_blocked": true, "push_block_lines": 2,
                 "surviving_processes": 3, "generation": 1, "issued_at": now + 1, "expires_at": now + 301
             },
             "signature": snapshot.signature
@@ -159,6 +159,10 @@ fn status_fields_are_an_allow_list() {
     let later = export::publish(&home, &owner, now + 300).unwrap().payload;
     assert_eq!(later.guard, fleet_types::GuardState::Unknown);
     assert_eq!(later.health, fleet_types::Health::Unknown);
+    assert!(serde_json::to_value(&later)
+        .unwrap()
+        .get("push_block_lines")
+        .is_none());
     assert_eq!(later.lanes.running, 0);
     assert_eq!(later.presence[0].state, Activity::Unknown);
 }

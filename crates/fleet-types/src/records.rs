@@ -345,6 +345,8 @@ pub struct HostStatus {
     pub health: Health,
     pub guard: GuardState,
     pub push_blocked: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub push_block_lines: Option<u32>,
     pub surviving_processes: u32,
     pub generation: u64,
     pub issued_at: u64,

@@ -150,6 +150,7 @@ fn collect(home: &PrivateDir, local: &Label, generation: u64, now: u64) -> Resul
             .map_or(Health::Unknown, |sample| sample.health),
         guard: guard(home, now)?,
         push_blocked: health.as_ref().and_then(|sample| sample.push_blocked),
+        push_block_lines: health.as_ref().and_then(|sample| sample.push_block_lines),
         surviving_processes: health.map_or(0, |sample| sample.surviving_processes),
         generation,
         issued_at: now,
@@ -165,6 +166,7 @@ struct HealthSample {
     observed_at: u64,
     health: Health,
     push_blocked: Option<bool>,
+    push_block_lines: Option<u32>,
     surviving_processes: u32,
 }
 
