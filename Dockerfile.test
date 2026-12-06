@@ -1,3 +1,17 @@
+FROM ubuntu:26.04 AS container-proof
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        git openssh-client openssh-server python3 \
+    && apt-get clean \
+    && find /var/lib/apt/lists -type f -delete \
+    && find /etc/ssh -name 'ssh_host_*_key*' -type f -delete
+ARG PROOF_UID
+RUN useradd --non-unique --uid "${PROOF_UID}" --home-dir /state/h --shell /bin/sh fleet-proof \
+    && useradd --home-dir /srv/fleet-export --shell /bin/sh fleet-export \
+    && usermod --password '*' fleet-export \
+    && test "$(id -u fleet-proof)" != "$(id -u fleet-export)" \
+    && install -d -m 0700 -o fleet-export -g fleet-export /srv/fleet-export
+
 FROM rust:1.99-bookworm@sha256:c9155318d07341301a78b45ecdd81af2e43b8b297d64e8fd4c5e80d7735607c3
 WORKDIR /work
 ENV FLEET_TEST_TOOLCHAIN=1.99.1 FLEET_LINT_TOOLCHAIN=1.99.1 FLEET_TEST_ONLY=1

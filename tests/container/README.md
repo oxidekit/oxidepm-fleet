@@ -1,0 +1,54 @@
+# Two-host Fleet container proof
+
+Run this harness on Linux with a local Docker socket, Docker Compose, GNU
+`strip`, Python 3.11 or newer and the Fleet Rust toolchain. The Ubuntu 26.04
+test image installs OpenSSH, Git and Python from Ubuntu's package repository.
+The nodes run on a private Docker network without published ports.
+
+Set `CARGO_TARGET_DIR` to a dedicated build directory for this checkout and
+`FLEET_PROOF_HOME` to an existing owner-only directory on the local build disk.
+Set `OXIDEPM_CORE_TARGET_DIR` to the dedicated core build directory containing
+the OxidePM 0.5.0 release source builds. The harness copies `oxidepm`,
+`oxidepmd`, and `oxidepm-sandbox` from that target's `debug` directory.
+For example, a checkout with the `v0.5.0` tag can build from a source archive
+without switching branches. Use a build with a glibc version supported by the
+test image.
+
+```sh
+core_source=$(mktemp -d "$FLEET_PROOF_HOME/core.XXXXXXXX")
+git -C ../oxidepm archive v0.5.0 | tar -x -C "$core_source"
+CARGO_TARGET_DIR="$OXIDEPM_CORE_TARGET_DIR" CARGO_BUILD_JOBS=8 CARGO_INCREMENTAL=0 \
+    cargo build --offline --locked --manifest-path "$core_source/Cargo.toml" \
+    -p oxidepm -p oxidepmd -p oxidepm-sandbox
+make container-proof
+```
+
+The Make target builds Fleet from the current worktree with the committed lockfile
+and cached dependencies. Each run creates two fresh node homes, generates an
+SSH client and host key for each node, and pins both the SSH and Fleet public
+keys. A dedicated export account serves only a prepared signed snapshot. The
+harness removes its own containers, network, runtime homes and tagged image.
+
+| Scenario | Observation |
+| --- | --- |
+| Signed status and presence | Each node verifies the other's signed snapshot over OpenSSH. The snapshot carries the synthetic heartbeat and omits account and model labels. |
+| Remote command refusal | Both export accounts reject an explicit SSH command and cannot read the local signing keys. |
+| Stale peer and recovery | Stopping one container leaves its last good status stale. Restarting it and collecting a new generation makes it fresh. |
+| Signed hand-off acceptance | The receiver uses the local OxidePM approval socket and terminal confirmations to consume the digest-bound approval and record the requested scope. |
+| Signed hand-off expiry | The receiver refuses a signed offer after its expiry. |
+| Signed hand-off revocation | The receiver revokes a grant and refuses further use or reimport. |
+| Bundle verification without publication | The receiver verifies a copied bundle and its digest. Both repositories keep the same refs, configuration and clean worktrees. |
+| Mailbox thread with manual hand-in | The harness forwards the displayed message text and reply through local mailbox commands with the same thread ID. The receiver marks the text untrusted, strips terminal controls, acknowledges delivery and creates no approval. |
+| Hold visibility | A hold parks an app in the real supervisor. Fleet imports its status and displays the reason locally. A lane document projected from that status contributes a held count to the signed peer view. |
+| Omarchy plugin | not run: FL-20 not built |
+
+The harness copies offer files, bundle files and mailbox text through the
+local test driver. OpenSSH carries signed status only. Lane import uses the
+document input and the real core status command. Live View API access requires
+a read-only endpoint or credential.
+
+The command prints the result and proof level for each scenario and exits
+nonzero on a setup, scenario or cleanup failure. Each run stores a plain JSON
+manifest per scenario in a new directory under `$FLEET_PROOF_HOME/evidence`.
+The manifests list SHA-256 digests for the observations kept beside them.
+Runtime private keys stay in the disposable node homes.

@@ -1,0 +1,49 @@
+x-proof: &proof
+  image: ${FLEET_PROOF_IMAGE:?set by the proof harness}
+  pull_policy: never
+  init: true
+  entrypoint: ["python3", "/harness/node.py"]
+  labels:
+    oxidepm.lane: fl23
+  environment:
+    HOME: /state/h
+    FLEET_HOME: /state/f
+    OXIDEPM_HOME: /state/o
+    PATH: /proof-bin:/usr/bin:/bin
+    TMPDIR: /state/t
+    PYTHONDONTWRITEBYTECODE: "1"
+    GIT_CONFIG_NOSYSTEM: "1"
+    GIT_CONFIG_GLOBAL: /dev/null
+  healthcheck:
+    test: ["CMD", "python3", "/harness/node.py", "health"]
+    interval: 1s
+    timeout: 3s
+    retries: 30
+  stop_grace_period: 10s
+
+services:
+  alpha:
+    <<: *proof
+    container_name: ${FLEET_PROOF_PROJECT:?set by the proof harness}-alpha
+    hostname: alpha
+    volumes:
+      - ${FLEET_PROOF_RUNTIME:?set by the proof harness}/alpha:/state
+      - ${FLEET_PROOF_BIN:?set by the proof harness}:/proof-bin:ro
+      - ./tests/container:/harness:ro
+    networks: [proof]
+  beta:
+    <<: *proof
+    container_name: ${FLEET_PROOF_PROJECT:?set by the proof harness}-beta
+    hostname: beta
+    volumes:
+      - ${FLEET_PROOF_RUNTIME:?set by the proof harness}/beta:/state
+      - ${FLEET_PROOF_BIN:?set by the proof harness}:/proof-bin:ro
+      - ./tests/container:/harness:ro
+    networks: [proof]
+
+networks:
+  proof:
+    name: ${FLEET_PROOF_PROJECT:?set by the proof harness}-network
+    internal: true
+    labels:
+      oxidepm.lane: fl23
