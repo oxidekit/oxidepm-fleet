@@ -27,7 +27,7 @@ pub type SignedStatus = Signed<HostStatus>;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Export {
+struct Export {
     payload: HostStatus,
     signature: Hex<64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -98,7 +98,11 @@ pub fn verify(
     expected: &Label,
     now: u64,
 ) -> Result<SignedStatus> {
-    verified_export(bytes, registry, expected, now).map(|(status, _)| status)
+    let export: Export = decode(bytes, MAX_EXPORT)?;
+    if export.excerpts.is_some() {
+        export.check_excerpts()?;
+    }
+    verify_status(export.into_status(), registry, expected, now)
 }
 
 pub(crate) fn verified_export(
@@ -107,20 +111,30 @@ pub(crate) fn verified_export(
     expected: &Label,
     now: u64,
 ) -> Result<(SignedStatus, Option<Excerpts>)> {
-    let peer = registry.peer(expected)?;
     let export: Export = decode(bytes, MAX_EXPORT)?;
-    if &export.payload.host != expected {
-        return Err(Error::Host);
-    }
     export.check_excerpts()?;
     let snapshot = Signed {
         payload: export.payload,
         signature: export.signature,
     };
+    let status = verify_status(snapshot, registry, expected, now)?;
+    Ok((status, export.excerpts))
+}
+
+fn verify_status(
+    snapshot: SignedStatus,
+    registry: &Registry,
+    expected: &Label,
+    now: u64,
+) -> Result<SignedStatus> {
+    let peer = registry.peer(expected)?;
+    if &snapshot.payload.host != expected {
+        return Err(Error::Host);
+    }
     let _ = encode(&snapshot, MAX_STATUS)?;
     snapshot.verify(DOMAIN, &peer.signing_key)?;
     check_status(&snapshot.payload, now)?;
-    Ok((snapshot, export.excerpts))
+    Ok(snapshot)
 }
 
 fn check_status(status: &HostStatus, now: u64) -> Result<()> {

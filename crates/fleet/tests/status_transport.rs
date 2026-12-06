@@ -200,12 +200,17 @@ done
 case "$1" in
     build-export)
         [ ! -e '{down}' ] || exit 72
+        if [ -e '{once}' ]; then
+            /bin/rm '{once}'
+            exit 73
+        fi
         FLEET_HOME='{owner}' exec '{fleet}' export;;
     test-export) FLEET_HOME='{other}' exec '{fleet}' export;;
     *) exit 71;;
 esac
 "#,
             down = temp.path().join("down").display(),
+            once = temp.path().join("once").display(),
             owner = owner.path().display(),
             other = other.path().display(),
             fleet = FLEET,
@@ -293,6 +298,33 @@ esac
     assert!(collect()["alerts"].as_array().unwrap().is_empty());
     publish(75);
     assert_eq!(collect()["alerts"].as_array().unwrap().len(), 1);
+
+    fs::write(temp.path().join("once"), b"").unwrap();
+    let rounds = success(
+        fleet(&coordinator)
+            .env("PATH", &bin)
+            .args([
+                "hosts",
+                "collect",
+                "--interval-seconds",
+                "1",
+                "--rounds",
+                "2",
+            ])
+            .output()
+            .unwrap(),
+    );
+    let rounds: Vec<Value> = String::from_utf8(rounds)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(rounds.len(), 2);
+    assert_eq!(rounds[0]["hosts"][0]["freshness"], "stale");
+    assert_eq!(rounds[1]["hosts"][0]["freshness"], "fresh");
+    assert!(rounds
+        .iter()
+        .all(|round| round["alerts"] == serde_json::json!([])));
 
     let status = run(&["hosts", "pull", "build"]);
     assert!(!status.to_string().contains("approve"));

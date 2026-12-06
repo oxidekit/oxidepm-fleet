@@ -207,3 +207,87 @@ fn inventory_rejects_unknown_fields_duplicate_peers_and_invalid_jumps() {
         assert!(Registry::load(&home).is_err());
     }
 }
+
+#[test]
+fn collector_rejects_changed_excerpts_and_older_records_and_bounds_history() {
+    use fleet_fed::collector::{self, Freshness};
+    use std::fs;
+
+    let (_sender, sender) = home();
+    let (_receiver, receiver) = home();
+    let owner = inventory(&sender, "schema = 1\nlocal = 'build'\npeers = []\n");
+    let key = HostKey::initialize(&sender).unwrap().public_key();
+    let registry = inventory(
+        &receiver,
+        &format!("schema = 1\nlocal = 'desk'\n[[peers]]\nname = 'build'\nsigning_key = '{key}'\n[peers.transport]\ntransport = 'ssh'\naccess = 'build-export'\njumps = []\n"),
+    );
+    let peer = registry.peer(&label("build")).unwrap();
+    let publish = |start, end, now| {
+        let entries: Vec<_> = (start..=end)
+            .map(|seq| json!({"seq": seq, "level": "error", "text": format!("error {seq}")}))
+            .collect();
+        sender
+            .replace(
+                "log-excerpts.json",
+                &serde_json::to_vec(&json!({"schema": 1, "entries": entries})).unwrap(),
+            )
+            .unwrap();
+        export::publish(&sender, &owner, now).unwrap();
+        fs::read(sender.path().join("export.json")).unwrap()
+    };
+    assert_eq!(
+        collector::views(&receiver, &registry, 1000).unwrap()[0].freshness,
+        Freshness::Missing
+    );
+    let first = publish(1, 40, 1000);
+    let status = export::verify(&first, &registry, &peer.name, 1001).unwrap();
+    let status_only = serde_json::to_vec(&status).unwrap();
+    assert_eq!(
+        export::verify(&status_only, &registry, &peer.name, 1001).unwrap(),
+        status
+    );
+    assert!(
+        collector::record(&receiver, &registry, peer, Some(&status_only), 1001)
+            .unwrap()
+            .is_none()
+    );
+    let mut changed: Value = serde_json::from_slice(&first).unwrap();
+    changed["excerpts"][0]["text"] = json!("different error");
+    let invalid = serde_json::to_vec(&changed).unwrap();
+    assert!(
+        collector::record(&receiver, &registry, peer, Some(&invalid), 1001)
+            .unwrap()
+            .is_none()
+    );
+    assert!(collector::logs(&receiver, peer).unwrap().is_empty());
+
+    for (stamp, frame) in [
+        (1001, first.clone()),
+        (1002, publish(39, 70, 1002)),
+        (1003, publish(68, 99, 1003)),
+    ] {
+        assert!(
+            collector::record(&receiver, &registry, peer, Some(&frame), stamp)
+                .unwrap()
+                .is_some()
+        );
+    }
+    let logs = collector::logs(&receiver, peer).unwrap();
+    assert_eq!(logs.len(), 64);
+    assert!(logs.iter().map(|row| row.seq).eq(36..=99));
+    let view = |at| {
+        collector::views(&receiver, &registry, at)
+            .unwrap()
+            .remove(0)
+    };
+    assert_eq!(view(1302).freshness, Freshness::Fresh);
+    assert_eq!(view(1303).freshness, Freshness::Stale);
+    assert_eq!(view(1303).age_seconds, Some(300));
+    assert!(
+        collector::record(&receiver, &registry, peer, Some(&first), 1005)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(view(1005).freshness, Freshness::Stale);
+    assert_eq!(view(1005).status.unwrap().generation, 3);
+}
