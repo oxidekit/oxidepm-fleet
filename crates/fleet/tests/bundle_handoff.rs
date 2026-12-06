@@ -384,7 +384,7 @@ fn refuses_a_frozen_change_even_if_a_later_commit_reverts_it() {
 fn bundle_commands_cannot_publish_refs() {
     assert!(Command::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../scripts/grep-gates.sh"
+        "/../../ci/security-gates.sh"
     ))
     .status()
     .unwrap()

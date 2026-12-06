@@ -42,3 +42,15 @@ jobs:
             base=$(git rev-list --max-parents=0 HEAD)
           fi
           scripts/gates.sh "$base..HEAD"
+
+  security:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check Fleet source restrictions
+        run: |
+          ci/security-gates.sh
+          python3 tests/security/source_gate_test.py

@@ -52,7 +52,14 @@ elif [[ ${FLEET_REQUIRE_DENY:-0} == 1 ]]; then
     echo "cargo-deny is required" >&2
     exit 1
 else
-    echo "Dependency proof unavailable (cargo-deny missing)" >&2
+    echo "cargo-deny is unavailable. Listing duplicates and declared licenses without an advisory check." >&2
+    for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+        echo "Duplicate dependencies ($target)"
+        "$cargo_bin" "+$test_toolchain" tree --workspace --locked --offline --target "$target" --duplicates
+        echo "Declared dependency licenses ($target)"
+        "$cargo_bin" "+$test_toolchain" tree --workspace --locked --offline --target "$target" \
+            --prefix none --format '{p}: {l}' | LC_ALL=C sort -u
+    done
 fi
 marker_args=()
 if [[ -n ${FLEET_MARKER_RULES:-} ]]; then

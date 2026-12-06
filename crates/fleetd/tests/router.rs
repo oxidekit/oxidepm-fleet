@@ -278,7 +278,7 @@ fn either_quota_window_can_rule_out_an_account() {
 fn router_does_not_reference_authentication_files() {
     assert!(Command::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../scripts/grep-gates.sh"
+        "/../../ci/security-gates.sh"
     ))
     .status()
     .unwrap()
