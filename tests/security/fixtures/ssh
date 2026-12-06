@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+pinned=0
+batch=0
+terminal=0
+while [ "$1" != -J ]; do
+    case "$1" in
+        -oStrictHostKeyChecking=yes) pinned=1;;
+        -oBatchMode=yes) batch=1;;
+        -nT) terminal=1;;
+        --) exit 71;;
+    esac
+    shift
+done
+[ "$pinned$batch$terminal" = 111 ] || exit 73
+[ "$#" -eq 4 ] && [ "$2" = hop-a,hop-b ] && [ "$3" = -- ] && [ "$4" = build-export ] || exit 72
+bin=${0%/*}
+FLEET_HOME="$bin/../export" exec "$bin/fleet-fixture" export

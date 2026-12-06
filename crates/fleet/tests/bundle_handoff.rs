@@ -5,6 +5,9 @@ use std::process::{Command, Output};
 use fleet_store::{private::PrivateDir, Store};
 use serde_json::Value;
 
+#[path = "../../../tests/security/bundle_privacy.rs"]
+mod bundle_privacy;
+
 const FLEET: &str = env!("CARGO_BIN_EXE_fleet");
 const BRANCH: &str = "refs/heads/work";
 const AUTHOR: &str = "dev@example.org";

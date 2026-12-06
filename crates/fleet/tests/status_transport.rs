@@ -1,5 +1,5 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -92,31 +92,11 @@ fn pull_uses_only_the_configured_ssh_route_and_verifies_output() {
     let script = bin.join("ssh");
     fs::write(
         &script,
-        format!(
-            r#"#!/bin/sh
-set -eu
-pinned=0
-batch=0
-terminal=0
-while [ "$1" != -J ]; do
-    case "$1" in
-        -oStrictHostKeyChecking=yes) pinned=1;;
-        -oBatchMode=yes) batch=1;;
-        -nT) terminal=1;;
-        --) exit 71;;
-    esac
-    shift
-done
-[ "$pinned$batch$terminal" = 111 ] || exit 73
-[ "$#" -eq 4 ] && [ "$2" = hop-a,hop-b ] && [ "$3" = -- ] && [ "$4" = build-export ] || exit 72
-FLEET_HOME='{}' exec '{}' export
-"#,
-            restricted.path().display(),
-            FLEET
-        ),
+        include_bytes!("../../../tests/security/fixtures/ssh"),
     )
     .unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+    symlink(FLEET, bin.join("fleet-fixture")).unwrap();
 
     let pull = |name: &str| {
         fleet(&peer)

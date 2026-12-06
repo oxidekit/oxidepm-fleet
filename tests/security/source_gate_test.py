@@ -9,7 +9,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-GATE = Path(os.environ.get("FLEET_SOURCE_GATE", ROOT / "ci/security-gates.sh"))
+GATE = ROOT / "ci/security-gates.sh"
 
 
 class SourceGate(unittest.TestCase):
@@ -24,7 +24,8 @@ class SourceGate(unittest.TestCase):
         self.script = self.root / "ci/security-gates.sh"
         shutil.copyfile(GATE, self.script)
         subprocess.run(
-            ("git", "init", "--quiet", self.root), check=True, capture_output=True
+            ("git", "init", "--quiet", self.root), check=True, capture_output=True,
+            env=os.environ | {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"},
         )
 
     def run_gate(self):
