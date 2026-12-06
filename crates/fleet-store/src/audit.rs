@@ -77,6 +77,24 @@ impl Store {
         Ok(entries)
     }
 
+    pub fn report_events(&self, since: u64, now: u64) -> Result<(Vec<AuditEntry>, bool)> {
+        let mut statement = self.connection.prepare(
+            "SELECT seq, at, payload, prev_hash, hash FROM audit
+             WHERE at BETWEEN ?1 AND ?2
+               AND json_extract(CAST(payload AS TEXT), '$.kind') IN ('gate.verdict', 'router.decision')
+             ORDER BY at DESC, seq DESC LIMIT ?3",
+        )?;
+        let mut rows = statement.query(params![since, now, ROW_LIMIT + 1])?;
+        let mut entries = Vec::new();
+        while let Some(row) = rows.next()? {
+            if entries.len() == ROW_LIMIT {
+                return Ok((entries, true));
+            }
+            entries.push(decode(row)?);
+        }
+        Ok((entries, false))
+    }
+
     /// Remove the expired prefix after verifying the chain. Retention is enabled by store settings.
     pub fn compact(&mut self, now: u64) -> Result<usize> {
         let Some(days) = self.settings.audit_keep_days else {

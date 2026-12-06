@@ -7,6 +7,7 @@ mod handoff_bundle;
 mod hold;
 mod mailbox;
 mod presence;
+mod report;
 mod route;
 mod train;
 mod watchers;
@@ -70,6 +71,8 @@ enum Command {
     },
     /// Replay a recorded history and show conditions as they change.
     Watch(watchers::WatchArgs),
+    /// Render an evidence-backed morning report.
+    Report(report::ReportArgs),
     /// View holds or request a confirmed hold change.
     Hold {
         #[command(subcommand)]
@@ -114,7 +117,11 @@ impl Command {
     fn access(&self) -> Access {
         match self {
             Self::Msg { command } => command.access(),
-            Self::Sessions { .. } | Self::Watch(_) | Self::Web(_) | Self::Export => Access::Read,
+            Self::Sessions { .. }
+            | Self::Watch(_)
+            | Self::Report(_)
+            | Self::Web(_)
+            | Self::Export => Access::Read,
             Self::Hosts { command } => command.access(),
             Self::Handoff { command } => command.access(),
             Self::Identity { command } => command.access(),
@@ -153,6 +160,7 @@ fn run(command: Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
         Command::Train { command } => train::run(command, &open_store(&root, access)?, output),
         Command::Watch(args) => watchers::run(args, output),
+        Command::Report(args) => report::run(args, &root, now, output),
         Command::Hold { command } => hold::run(command, &root, now, output),
         Command::Identity { command } => presence::identity(command, &root, now, output),
         Command::Route(args) => {

@@ -1,0 +1,11 @@
+{
+  "status": "ok",
+  "stale_since": null,
+  "data": {
+    "questions": [
+      {"id": "retain-fixtures", "text": "Retain the <fixture> archive?\n[keep]", "status": "open", "asked_at": "2026-12-05T12:00:00Z", "recommended_default": "Keep for one week"},
+      {"id": "answered", "text": "Old decision", "status": "answered", "asked_at": "2026-12-01T10:00:00Z", "recommended_default": null}
+    ],
+    "skipped": 0
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "result": {
+    "generated_at": 1796475590000,
+    "window": {"since": 1795870800000, "until": 1796475590000, "unplaced_events": 0},
+    "road": {
+      "percent_now": 55,
+      "percent_at_start": 40,
+      "changes": {
+        "items": [{
+          "at": 1796200000000,
+          "from_version": 1,
+          "to_version": 2,
+          "before_percent": 62,
+          "after_percent": 48,
+          "reason": "Added packaging to the road"
+        }],
+        "more": 0
+      }
+    },
+    "moved_rows": {
+      "items": [
+        {"at": 1796230000000, "id": "compile", "before": {"steps": 2, "state": "running"}, "after": {"steps": 4, "state": "done"}},
+        {"at": 1796231000000, "id": "packaging", "before": null, "after": {"steps": 1, "state": "running"}}
+      ],
+      "more": 0
+    }
+  }
+}

@@ -544,6 +544,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
+ "fleet-fed",
  "fleet-store",
  "fleet-types",
  "getrandom 0.4.3",

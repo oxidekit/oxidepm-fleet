@@ -98,6 +98,10 @@ impl MeterReader {
         self.rejection
     }
 
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &MeterKey> {
+        self.accepted.keys()
+    }
+
     pub fn reading(&self, account: &Label, window: MeterWindow, now: u64) -> MeterReading {
         let key = (account.clone(), window);
         let Some(meter) = self.accepted.get(&key) else {

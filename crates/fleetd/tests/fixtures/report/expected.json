@@ -1,0 +1,180 @@
+{
+  "schema": 1,
+  "since": 1795870800,
+  "generated_at": 1796475600,
+  "sections": [
+    {
+      "title": "Ledger progress",
+      "claims": [
+        {
+          "text": "Road progress went from 40% at the start to 55% at 2026-12-05 12:59 UTC.",
+          "evidence": {
+            "id": "ledger:19869a021bbab4e5:summary",
+            "level": "recorded"
+          }
+        },
+        {
+          "text": "Road v1 → v2 changed the progress baseline from 62% to 48% (Added packaging to the road).",
+          "evidence": {
+            "id": "ledger:19869a021bbab4e5:road-1",
+            "level": "recorded"
+          }
+        },
+        {
+          "text": "compile moved from running with 2 steps recorded to done with 4 steps recorded.",
+          "evidence": {
+            "id": "ledger:19869a021bbab4e5:move-1",
+            "level": "recorded"
+          }
+        },
+        {
+          "text": "packaging moved from absent to running with 1 step recorded.",
+          "evidence": {
+            "id": "ledger:19869a021bbab4e5:move-2",
+            "level": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Merges and gates",
+      "claims": [
+        {
+          "text": "compile in sample merged from lanes/compile at 2026-12-02 22:20 UTC.",
+          "evidence": {
+            "id": "watch:2b10903b6eec289d:2-event-1",
+            "level": "recorded"
+          }
+        },
+        {
+          "text": "Gate verdict merge for sample/compile at draft (gate reference linux-checks).",
+          "evidence": {
+            "id": "audit:2",
+            "level": "bot-proven"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Lanes by state",
+      "claims": [
+        {
+          "text": "compile is done.",
+          "evidence": {
+            "id": "lane:11:1796475580",
+            "level": "recorded"
+          }
+        },
+        {
+          "text": "packaging is held.",
+          "evidence": {
+            "id": "lane:12:1796475580",
+            "level": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Holds",
+      "claims": [
+        {
+          "text": "Hold recorded for packaging (operator, no expiry recorded) — Waiting on the packaging window.",
+          "evidence": {
+            "id": "hold:c95bb8b8a28c8481",
+            "level": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Agent mix and quota",
+      "claims": [
+        {
+          "text": "runner had 2 recorded selections (current account team).",
+          "evidence": {
+            "id": "audit:4-5",
+            "level": "recorded"
+          }
+        },
+        {
+          "text": "team 5h quota — 30.5% used (fresh, 10 seconds old).",
+          "evidence": {
+            "id": "meter:team:5h:1796475590",
+            "level": "recorded"
+          }
+        },
+        {
+          "text": "team 7d quota — 81% used (stale, 600 seconds old).",
+          "evidence": {
+            "id": "meter:team:7d:1796475000",
+            "level": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Stuck lanes",
+      "claims": [
+        {
+          "text": "packaging is marked stuck, last output 510 seconds before observation.",
+          "evidence": {
+            "id": "lane:12:1796475580",
+            "level": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Merge loops",
+      "claims": [
+        {
+          "text": "Recorded 50 seconds ago. Rejection loop for packaging on lanes/packaging.",
+          "evidence": {
+            "id": "watch:2b10903b6eec289d:frame-3",
+            "level": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Hosts",
+      "claims": [
+        {
+          "text": "build is stale. Last verified snapshot is 900 seconds old.",
+          "evidence": {
+            "id": "host:build:1",
+            "level": "signed-peer"
+          }
+        },
+        {
+          "text": "test is fresh (40 seconds old), health healthy, Guard unknown, publication block on, 0 running, 0 waiting, 0 held, 0 surviving processes.",
+          "evidence": {
+            "id": "host:test:1",
+            "level": "signed-peer"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Owner decisions",
+      "claims": [
+        {
+          "text": "retain-fixtures recorded open — Retain the <fixture> archive? [keep]. Recommended default — Keep for one week.",
+          "evidence": {
+            "id": "questions:ab683f9b7aab3485:1",
+            "level": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Drain and shutdown",
+      "claims": [
+        {
+          "text": "Safe shutdown is unconfirmed. A current drain check and current host and lane records are required.",
+          "evidence": "no evidence"
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@ pub mod gate;
 pub mod holds;
 pub mod mailbox;
 pub mod presence;
+pub mod report;
 pub mod router;
 pub mod train;
 pub mod watchers;

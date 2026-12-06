@@ -1,0 +1,16 @@
+{
+  "project": "sample",
+  "policy": {"plans_per_slot": 1, "planner_idle_secs": 300, "loop_attempts": 2, "stale_after_secs": 120},
+  "frames": [
+    {"at": 1795860000, "free_slots": 0, "ready_plans": 1, "events": [
+      {"kind": "merged", "lane": "earlier", "branch": "lanes/earlier", "diff": "0000000000000000000000000000000000000000000000000000000000000000"}
+    ]},
+    {"at": 1796250000, "free_slots": 0, "ready_plans": 1, "events": [
+      {"kind": "merged", "lane": "compile", "branch": "lanes/compile", "diff": "1111111111111111111111111111111111111111111111111111111111111111"}
+    ]},
+    {"at": 1796475550, "free_slots": 1, "ready_plans": 1, "planner_ran": true, "events": [
+      {"kind": "rejected", "lane": "packaging", "branch": "lanes/packaging", "attempt": "first"},
+      {"kind": "requeued", "lane": "packaging", "branch": "lanes/packaging", "attempt": "second"}
+    ]}
+  ]
+}

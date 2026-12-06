@@ -14,6 +14,7 @@ globset = "0.4.18"
 chrono.workspace = true
 clap.workspace = true
 tokio = { version = "1", features = ["macros", "rt", "time"] }
+fleet-fed = { path = "../fleet-fed" }
 fleet-store = { path = "../fleet-store" }
 fleet-types = { path = "../fleet-types" }
 getrandom.workspace = true
