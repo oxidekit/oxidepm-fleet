@@ -3,6 +3,16 @@
   "title": "HostStatus",
   "type": "object",
   "properties": {
+    "excerpt_digest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Hex32"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "expires_at": {
       "type": "integer",
       "format": "uint64",
@@ -47,6 +57,16 @@
         "null"
       ]
     },
+    "resources": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Resources"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "schema": {
       "$ref": "#/$defs/Version"
     },
@@ -79,6 +99,28 @@
         "unknown"
       ]
     },
+    "DiskReading": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "limit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "available"
+      ]
+    },
     "GuardState": {
       "type": "string",
       "enum": [
@@ -95,6 +137,12 @@
         "down",
         "unknown"
       ]
+    },
+    "Hex32": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]+$"
     },
     "IdentityResult": {
       "type": "string",
@@ -135,6 +183,71 @@
         "waiting",
         "held"
       ]
+    },
+    "ResourceReading": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "value": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value"
+      ]
+    },
+    "Resources": {
+      "type": "object",
+      "properties": {
+        "disks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DiskReading"
+          },
+          "default": {}
+        },
+        "load_milli": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceReading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ram_bytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceReading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "swap_bytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceReading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "Session": {
       "type": "object",

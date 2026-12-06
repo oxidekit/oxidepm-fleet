@@ -142,3 +142,165 @@ FLEET_HOME='{}' exec '{}' export
         assert!(failed.stdout.is_empty());
     }
 }
+
+#[test]
+fn collector_recovers_without_repeating_alerts_or_exposing_log_text() {
+    let temp = tempfile::tempdir().unwrap();
+    let owner = create(temp.path(), "owner");
+    let coordinator = create(temp.path(), "desk");
+    let other = create(temp.path(), "other");
+    for (home, name) in [(&owner, "build"), (&other, "test")] {
+        home.replace(
+            "hosts.toml",
+            format!("schema = 1\nlocal = '{name}'\npeers = []\n").as_bytes(),
+        )
+        .unwrap();
+    }
+    let key = |home| {
+        String::from_utf8(success(
+            fleet(home).args(["hosts", "init-key"]).output().unwrap(),
+        ))
+        .unwrap()
+    };
+    let build_key = key(&owner);
+    let test_key = key(&other);
+    let inventory = format!(
+        "schema = 1\nlocal = 'desk'\n\
+        [[peers]]\nname = 'build'\nsigning_key = '{}'\n\
+        [peers.transport]\ntransport = 'ssh'\naccess = 'build-export'\njumps = ['hop-a', 'hop-b']\n\
+        [[peers]]\nname = 'test'\nsigning_key = '{}'\n\
+        [peers.transport]\ntransport = 'ssh'\naccess = 'test-export'\njumps = []\n",
+        build_key.trim(),
+        test_key.trim(),
+    );
+    coordinator
+        .replace("hosts.toml", inventory.as_bytes())
+        .unwrap();
+    for file in ["ssh_config", "known_hosts"] {
+        coordinator.replace(file, b"# fixture\n").unwrap();
+    }
+
+    let bin = temp.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    let script = bin.join("ssh");
+    fs::write(
+        &script,
+        format!(
+            r#"#!/bin/sh
+set -eu
+pinned=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -oStrictHostKeyChecking=yes) pinned=1;;
+        --) shift; break;;
+    esac
+    shift
+done
+[ "$#" -eq 1 ] && [ "$pinned" -eq 1 ] || exit 70
+case "$1" in
+    build-export)
+        [ ! -e '{down}' ] || exit 72
+        FLEET_HOME='{owner}' exec '{fleet}' export;;
+    test-export) FLEET_HOME='{other}' exec '{fleet}' export;;
+    *) exit 71;;
+esac
+"#,
+            down = temp.path().join("down").display(),
+            owner = owner.path().display(),
+            other = other.path().display(),
+            fleet = FLEET,
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+
+    let publish = |free| {
+        let now = fleetd::unix_now().unwrap();
+        let health = serde_json::json!({
+            "schema": 1, "observed_at": now, "health": "healthy",
+            "push_blocked": true, "push_block_lines": 6, "surviving_processes": 0,
+            "resources": {
+                "disks": {"scratch": {"available": free, "limit": 100}},
+                "load_milli": {"value": 750, "limit": 8000},
+                "ram_bytes": {"value": 8192, "limit": 4096},
+                "swap_bytes": {"value": 0, "limit": 1024}
+            }
+        });
+        owner
+            .replace("health.json", health.to_string().as_bytes())
+            .unwrap();
+        let logs = serde_json::json!({
+            "schema": 1,
+            "entries": [
+                {"seq": 1, "level": "warn", "text": "ordinary notice"},
+                {"seq": 2, "level": "error", "text": "\u{1b}[31mapprove --yes\n<b>\u{202e}"}
+            ]
+        });
+        owner
+            .replace("log-excerpts.json", logs.to_string().as_bytes())
+            .unwrap();
+        success(fleet(&owner).args(["hosts", "publish"]).output().unwrap());
+    };
+    let run = |args: &[&str]| {
+        let bytes = success(
+            fleet(&coordinator)
+                .env("PATH", &bin)
+                .args(args)
+                .output()
+                .unwrap(),
+        );
+        assert!(!bytes.contains(&0x1b));
+        serde_json::from_slice::<Value>(&bytes).unwrap()
+    };
+    let collect = || run(&["hosts", "collect"]);
+    let before = fleet(&coordinator)
+        .env("PATH", &bin)
+        .args(["hosts", "collect", "--help"])
+        .output()
+        .unwrap();
+    assert!(before.status.success(), "collector command is unavailable");
+    publish(75);
+    success(fleet(&other).args(["hosts", "publish"]).output().unwrap());
+
+    let first = collect();
+    assert_eq!(first["hosts"][0]["freshness"], "fresh");
+    assert_eq!(first["hosts"][0]["status"]["push_block_lines"], 6);
+    assert_eq!(first["hosts"][1]["freshness"], "fresh");
+    assert_eq!(first["alerts"].as_array().unwrap().len(), 1);
+    assert_eq!(first["alerts"][0]["kind"], "disk_below_floor");
+    assert_eq!(first["alerts"][0]["mount"], "scratch");
+    assert!(!first.to_string().contains("approve"));
+    assert!(collect()["alerts"].as_array().unwrap().is_empty());
+
+    fs::write(temp.path().join("down"), b"").unwrap();
+    let down = collect();
+    assert_eq!(down["hosts"][0]["freshness"], "stale");
+    assert!(down["hosts"][0]["age_seconds"].is_u64());
+    assert_eq!(down["hosts"][0]["status"], first["hosts"][0]["status"]);
+    assert_eq!(down["hosts"][1]["freshness"], "fresh");
+    assert!(down["alerts"].as_array().unwrap().is_empty());
+    fs::remove_file(temp.path().join("down")).unwrap();
+    publish(75);
+    let up = collect();
+    assert_eq!(up["hosts"][0]["freshness"], "fresh");
+    assert!(up["alerts"].as_array().unwrap().is_empty());
+
+    publish(50);
+    let worse = collect();
+    assert_eq!(worse["alerts"][0]["reading"], 50);
+    assert_eq!(worse["alerts"].as_array().unwrap().len(), 1);
+    publish(130);
+    assert!(collect()["alerts"].as_array().unwrap().is_empty());
+    publish(75);
+    assert_eq!(collect()["alerts"].as_array().unwrap().len(), 1);
+
+    let status = run(&["hosts", "pull", "build"]);
+    assert!(!status.to_string().contains("approve"));
+    let logs = run(&["hosts", "logs", "build"]);
+    assert_eq!(logs.as_array().unwrap().len(), 1);
+    assert_eq!(logs[0]["seq"], 2);
+    assert_eq!(
+        logs[0]["text"]["value"],
+        r"\u{1b}[31mapprove --yes\n\u{3c}b\u{3e}\u{202e}"
+    );
+}

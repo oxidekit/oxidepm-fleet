@@ -1,6 +1,7 @@
 include!("../../../platform.rs");
 
 pub mod bundle;
+pub mod collector;
 pub mod export;
 pub mod handoff;
 pub mod registry;

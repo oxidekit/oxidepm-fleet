@@ -5,29 +5,57 @@ use chrono::DateTime;
 use fleet_store::private::PrivateDir;
 use fleet_store::{ObservationTiming, Store, StoreError};
 use fleet_types::{
-    Activity, Bounded, GuardState, Health, HostStatus, Label, LaneCounts, LaneState, Session,
-    Version,
+    Activity, Bounded, GuardState, Health, Hex, HostStatus, Label, LaneCounts, LaneState,
+    Resources, Session, Version,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
+use crate::collector::excerpts::{self, Excerpts};
 use crate::registry::Registry;
 use crate::sign::{HostKey, Signed};
 use crate::{decode, encode, read_optional, Error, Result};
 
 const DOMAIN: &[u8] = b"oxidepm-fleet-status-v1";
 const FILE: &str = "export.json";
-pub const MAX_EXPORT: usize = 128 * 1024;
+const MAX_STATUS: usize = 128 * 1024;
+pub const MAX_EXPORT: usize = MAX_STATUS + excerpts::INPUT_LIMIT;
+const MAX_DISKS: usize = 32;
 const MAX_LIFETIME: u64 = 300;
 const CLOCK_SKEW: u64 = 30;
 
 pub type SignedStatus = Signed<HostStatus>;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Export {
+    payload: HostStatus,
+    signature: Hex<64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    excerpts: Option<Excerpts>,
+}
+
+impl Export {
+    fn into_status(self) -> SignedStatus {
+        Signed {
+            payload: self.payload,
+            signature: self.signature,
+        }
+    }
+
+    fn check_excerpts(&self) -> Result<()> {
+        if excerpts::digest(self.excerpts.as_ref())? != self.payload.excerpt_digest {
+            return Err(Error::Record);
+        }
+        Ok(())
+    }
+}
 
 pub fn publish(home: &PrivateDir, registry: &Registry, now: u64) -> Result<SignedStatus> {
     let _lock = home.lock(".export.lock")?;
     let key = HostKey::load(home)?;
     let generation = match read_optional(home, FILE, MAX_EXPORT)? {
         Some(bytes) => {
-            let previous: SignedStatus = decode(&bytes, MAX_EXPORT)?;
+            let previous = decode::<Export>(&bytes, MAX_EXPORT)?.into_status();
             previous.verify(DOMAIN, &key.public_key())?;
             if previous.payload.host != registry.local || now < previous.payload.issued_at {
                 return Err(Error::Time);
@@ -40,15 +68,26 @@ pub fn publish(home: &PrivateDir, registry: &Registry, now: u64) -> Result<Signe
         }
         None => 1,
     };
-    let snapshot = key.sign(DOMAIN, collect(home, &registry.local, generation, now)?)?;
-    home.replace(FILE, &encode(&snapshot, MAX_EXPORT)?)?;
-    Ok(snapshot)
+    let excerpts = excerpts::load(home)?;
+    let mut status = collect(home, &registry.local, generation, now)?;
+    status.excerpt_digest = excerpts::digest(excerpts.as_ref())?;
+    check_status(&status, now)?;
+    let snapshot = key.sign(DOMAIN, status)?;
+    let _ = encode(&snapshot, MAX_STATUS)?;
+    let wire = Export {
+        payload: snapshot.payload,
+        signature: snapshot.signature,
+        excerpts,
+    };
+    home.replace(FILE, &encode(&wire, MAX_EXPORT)?)?;
+    Ok(wire.into_status())
 }
 
 pub fn emit(home: &PrivateDir, now: u64, mut out: impl Write) -> Result<()> {
     let bytes = read_optional(home, FILE, MAX_EXPORT)?.ok_or(Error::MissingExport)?;
-    let snapshot: SignedStatus = decode(&bytes, MAX_EXPORT)?;
+    let snapshot: Export = decode(&bytes, MAX_EXPORT)?;
     check_status(&snapshot.payload, now)?;
+    snapshot.check_excerpts()?;
     out.write_all(&encode(&snapshot, MAX_EXPORT)?)?;
     Ok(())
 }
@@ -59,23 +98,43 @@ pub fn verify(
     expected: &Label,
     now: u64,
 ) -> Result<SignedStatus> {
+    verified_export(bytes, registry, expected, now).map(|(status, _)| status)
+}
+
+pub(crate) fn verified_export(
+    bytes: &[u8],
+    registry: &Registry,
+    expected: &Label,
+    now: u64,
+) -> Result<(SignedStatus, Option<Excerpts>)> {
     let peer = registry.peer(expected)?;
-    let snapshot: SignedStatus = decode(bytes, MAX_EXPORT)?;
-    if &snapshot.payload.host != expected {
+    let export: Export = decode(bytes, MAX_EXPORT)?;
+    if &export.payload.host != expected {
         return Err(Error::Host);
     }
+    export.check_excerpts()?;
+    let snapshot = Signed {
+        payload: export.payload,
+        signature: export.signature,
+    };
+    let _ = encode(&snapshot, MAX_STATUS)?;
     snapshot.verify(DOMAIN, &peer.signing_key)?;
     check_status(&snapshot.payload, now)?;
-    Ok(snapshot)
+    Ok((snapshot, export.excerpts))
 }
 
 fn check_status(status: &HostStatus, now: u64) -> Result<()> {
-    if status.presence.iter().any(|row| {
-        row.host != status.host
-            || row.model.is_some()
-            || row.account_label.is_some()
-            || row.identity_checked_at.is_some()
-    }) {
+    if status
+        .resources
+        .as_ref()
+        .is_some_and(|r| r.disks.len() > MAX_DISKS)
+        || status.presence.iter().any(|row| {
+            row.host != status.host
+                || row.model.is_some()
+                || row.account_label.is_some()
+                || row.identity_checked_at.is_some()
+        })
+    {
         return Err(Error::Record);
     }
     if status.generation == 0
@@ -135,9 +194,10 @@ fn collect(home: &PrivateDir, local: &Label, generation: u64, now: u64) -> Resul
         Err(StoreError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => (),
         Err(error) => return Err(error.into()),
     }
-    let health = read_optional(home, "health.json", 4096)?
+    const HEALTH_LIMIT: usize = 16 * 1024;
+    let health = read_optional(home, "health.json", HEALTH_LIMIT)?
         .as_deref()
-        .map(|bytes| decode::<HealthSample>(bytes, 4096))
+        .map(|bytes| decode::<HealthSample>(bytes, HEALTH_LIMIT))
         .transpose()?
         .filter(|sample| sample.observed_at <= now && now - sample.observed_at < MAX_LIFETIME);
     Ok(HostStatus {
@@ -151,10 +211,14 @@ fn collect(home: &PrivateDir, local: &Label, generation: u64, now: u64) -> Resul
         guard: guard(home, now)?,
         push_blocked: health.as_ref().and_then(|sample| sample.push_blocked),
         push_block_lines: health.as_ref().and_then(|sample| sample.push_block_lines),
-        surviving_processes: health.map_or(0, |sample| sample.surviving_processes),
+        surviving_processes: health
+            .as_ref()
+            .map_or(0, |sample| sample.surviving_processes),
         generation,
         issued_at: now,
         expires_at: now.checked_add(MAX_LIFETIME).ok_or(Error::Time)?,
+        resources: health.and_then(|sample| sample.resources),
+        excerpt_digest: None,
     })
 }
 
@@ -168,6 +232,7 @@ struct HealthSample {
     push_blocked: Option<bool>,
     push_block_lines: Option<u32>,
     surviving_processes: u32,
+    resources: Option<Resources>,
 }
 
 // Guard publishes additional fields for its own clients. Only this projection is read.
