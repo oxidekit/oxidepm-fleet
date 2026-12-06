@@ -3,9 +3,12 @@
 from datetime import datetime, timezone
 import hashlib
 import json
+from pathlib import Path
 import re
 import shlex
 import time
+
+import recipe
 
 
 HOSTS = ("alpha", "beta")
@@ -68,13 +71,17 @@ branches = []
 """)
 
 
+def stage_export(proof, host):
+    data = proof.read(host, "/state/f/export.json")
+    proof.exec(host, "python3", "/harness/node.py", "export.json", root=True, data=data)
+
+
 def snapshot(proof, host):
     proof.exec(host, "fleet", "beat", "--host", host, "--lane", "worker",
                "--participant", host + "-runner", "--state", "busy", "--model", "fixture-model")
     proof.exec(host, "fleetd", "--once")
     proof.exec(host, "fleet", "hosts", "publish")
-    data = proof.read(host, "/state/f/export.json")
-    proof.exec(host, "python3", "/harness/node.py", "export.json", root=True, data=data)
+    stage_export(proof, host)
 
 
 def federation(proof):
@@ -320,6 +327,70 @@ def hold(proof):
     proof.artifact("peer-status.json", peer_view)
 
 
+PAGE = Path(__file__).resolve().parents[2] / "docs/recipes/two-machine-fleet.md"
+TRANSFER = "/state/transfer"
+PAGE_ENV = (f"TRANSFER={TRANSFER}", f"REPO={REPO}")
+
+
+def transfer_names(proof, host):
+    return set(proof.output(host, "ls", "-A", TRANSFER).decode().split("\n")) - {""}
+
+
+def run_block(proof, host, block):
+    """Run one block on a node, with a terminal when it asks for a confirmation."""
+    command = ("env", *PAGE_ENV, "sh", "-e", "-c", block.command)
+    if block.confirm:
+        result = proof.exec(host, "script", "-q", "-e", "-c", shlex.join(command), "/dev/null",
+                            data=(block.confirm + "\n").encode(), code=None, timeout=60)
+    else:
+        result = proof.exec(host, *command, data=b"", code=None, timeout=60)
+    return result.returncode, result.stdout + result.stderr
+
+
+def hand_in_new_files(proof, host, before):
+    """Copy files a block left in the transfer directory to the other host."""
+    peer = HOSTS[1 - HOSTS.index(host)]
+    for name in sorted(transfer_names(proof, host) - before):
+        path = f"{TRANSFER}/{name}"
+        if name not in transfer_names(proof, peer):
+            proof.write(peer, path, proof.read(host, path))
+
+
+def recipe_commands(proof):
+    text = PAGE.read_bytes()
+    blocks = recipe.parse(text.decode())
+    results = []
+    failures = []
+    for block in blocks:
+        if not block.runs:
+            continue
+        for host in block.nodes:
+            before = transfer_names(proof, host)
+            code, output = run_block(proof, host, block)
+            if "fleet hosts publish" in block.command and code == 0:
+                stage_export(proof, host)
+            if len(block.nodes) == 1 and code == 0:
+                hand_in_new_files(proof, host, before)
+            missing = [word for word in block.expect if word.encode() not in output]
+            name = f"{block.name}-{host}"
+            proof.artifact(f"{name}.txt", output)
+            results.append({"block": block.name, "line": block.line, "node": host, "exit": code,
+                            "expected": list(block.expect), "missing": missing,
+                            "output_sha256": hashlib.sha256(output).hexdigest(),
+                            "result": "PASS" if code == 0 and not missing else "FAIL"})
+            if code != 0 or missing:
+                failures.append(f"{block.name} on {host} (line {block.line}): exit {code}"
+                                + (f", missing {missing}" if missing else "")
+                                + "\n" + output.decode(errors="replace").strip()[-600:])
+    proof.manifest = {
+        "page": "docs/recipes/two-machine-fleet.md",
+        "page_sha256": hashlib.sha256(text).hexdigest(),
+        "blocks": results,
+        "not_run": [{"block": name, "reason": reason} for name, reason in recipe.not_run(blocks)],
+    }
+    assert not failures, "\n\n".join(failures)
+
+
 SCENARIOS = {
     "signed-status-and-presence": federation,
     "remote-command-refused": refused_remote_command,
@@ -330,4 +401,5 @@ SCENARIOS = {
     "bundle-verified-without-publication": bundle,
     "mailbox-thread-with-manual-hand-in": mailbox,
     "hold-visible": hold,
+    "recipe-commands": recipe_commands,
 }

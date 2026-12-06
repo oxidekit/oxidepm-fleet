@@ -55,6 +55,7 @@ class Proof:
         }
         self.scenario = None
         self.artifacts = []
+        self.manifest = {}
 
     def compose(self, *args, **options):
         return run(("docker", "compose", "--env-file", "/dev/null", "--project-name", self.project,
@@ -116,11 +117,12 @@ class Proof:
     def begin(self, scenario):
         self.scenario = scenario
         self.artifacts = []
+        self.manifest = {}
 
     def finish(self, result, detail=None):
         level = "container-tested" if result == "PASS" else "none"
         record = {"scenario": self.scenario, "result": result, "proof_level": level,
-                  "artifacts": self.artifacts}
+                  "artifacts": self.artifacts, **self.manifest}
         if detail is not None:
             record["detail"] = detail
         (self.evidence / f"{self.scenario}.json").write_text(json.dumps(record, indent=2) + "\n")

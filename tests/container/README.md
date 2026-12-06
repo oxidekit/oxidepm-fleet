@@ -40,7 +40,20 @@ harness removes its own containers, network, runtime homes and tagged image.
 | Bundle verification without publication | The receiver verifies a copied bundle and its digest. Both repositories keep the same refs, configuration and clean worktrees. |
 | Mailbox thread with manual hand-in | The harness forwards the displayed message text and reply through local mailbox commands with the same thread ID. The receiver marks the text untrusted, strips terminal controls, acknowledges delivery and creates no approval. |
 | Hold visibility | A hold parks an app in the real supervisor. Fleet imports its status and displays the reason locally. A lane document projected from that status contributes a held count to the signed peer view. |
+| Recipe commands | The harness runs each `run=` block of `docs/recipes/two-machine-fleet.md` on the named node, in page order. A nonzero exit or missing expected text fails the scenario. The manifest lists each block's result, the SHA-256 of its output, the page digest and the blocks marked `not-run` with their reasons. |
 | Omarchy plugin | not run: FL-20 not built |
+
+The recipe page marks every fenced block with `# example: NAME run=a`, `run=b`
+or `run=both`, or with `# example: NAME not-run: REASON`. An optional
+`# expect: TEXT` line names output the command must print, and an optional
+`# confirm: WORD` line is typed at the terminal prompt that the command shows.
+The extractor in `recipe.py` rejects an unmarked block, an unknown marker word,
+a duplicate name and a `run=` block with no command. Its offline test is
+`scripts/recipe_test.py`. After each block on one node, the harness copies new
+files in the transfer directory to the other node, which stands in for the
+approved copy route that the page tells a reader to use. After a block that
+publishes status, it stages the signed file in the export account, which needs
+administrator rights on a real host.
 
 The harness copies offer files, bundle files and mailbox text through the
 local test driver. OpenSSH carries signed status only. Lane import uses the

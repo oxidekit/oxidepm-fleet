@@ -8,8 +8,10 @@ Every fenced block starts with one marker comment line:
     # example: NAME not-run: REASON
 
 A block that the proof runs may follow its marker with `# expect: WORD`
-lines. Each word must appear in the command's output. The remaining lines
-are the command, run with `sh -e` on the named node.
+lines and one `# confirm: WORD` line. Each expected word or phrase must
+appear in the command's output. A confirm word is typed at a terminal prompt, for commands
+that ask the person at the keyboard to confirm. The remaining lines are the
+command, run with `sh -e` on the named node.
 """
 
 from dataclasses import dataclass
@@ -19,7 +21,7 @@ import re
 NODES = {"a": ("alpha",), "b": ("beta",), "both": ("alpha", "beta")}
 NAME = re.compile(r"[a-z][a-z0-9-]*")
 MARKER = re.compile(r"# example: (\S+) (run=\S+|not-run: .*)")
-EXPECT = re.compile(r"# expect: (\S+)")
+DIRECTIVE = re.compile(r"# (expect|confirm): (\S.*)")
 OPEN = re.compile(r"^( {0,3})(`{3,}|~{3,})(.*)$")
 
 
@@ -35,6 +37,7 @@ class Block:
     expect: tuple
     command: str
     reason: str = ""
+    confirm: str = ""
 
     @property
     def runs(self):
@@ -85,13 +88,17 @@ def parse_block(start, lines):
         raise RecipeError(f"{where}: unknown marker word {word!r} in {name}")
     rest = lines[1:]
     expect = []
-    while rest and EXPECT.fullmatch(rest[0].rstrip()):
-        expect.append(EXPECT.fullmatch(rest[0].rstrip())[1])
+    confirm = []
+    while rest and DIRECTIVE.fullmatch(rest[0].rstrip()):
+        kind, given = DIRECTIVE.fullmatch(rest[0].rstrip()).groups()
+        (expect if kind == "expect" else confirm).append(given)
         rest = rest[1:]
+    if len(confirm) > 1 or any(len(answer.split()) != 1 for answer in confirm):
+        raise RecipeError(f"{where}: {name} needs exactly one confirm word")
     command = "\n".join(rest).strip("\n")
     if not any(row.strip() and not row.lstrip().startswith("#") for row in rest):
         raise RecipeError(f"{where}: {name} has run={word} and no command")
-    return Block(name, start, NODES[word], tuple(expect), command)
+    return Block(name, start, NODES[word], tuple(expect), command, confirm=confirm[0] if confirm else "")
 
 
 def parse(text):

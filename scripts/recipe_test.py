@@ -28,6 +28,24 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(blocks[1].command, "fleet two\nfleet three")
         self.assertEqual(blocks[1].expect, ())
 
+    def test_reads_a_confirm_word_for_a_terminal_prompt(self):
+        blocks = recipe.parse(page(
+            "# example: hold run=a\n# expect: held\n# confirm: yes\nfleet hold set app --reason r",
+            "# example: plain run=a\nfleet hosts list",
+        ))
+        self.assertEqual((blocks[0].confirm, blocks[0].expect), ("yes", ("held",)))
+        self.assertEqual(blocks[1].confirm, "")
+
+    def test_rejects_two_confirm_words(self):
+        with self.assertRaisesRegex(recipe.RecipeError, "exactly one confirm"):
+            recipe.parse(page("# example: two run=a\n# confirm: yes\n# confirm: no\nfleet hold lift app"))
+
+    def test_expected_text_may_be_a_phrase_but_a_confirm_is_one_word(self):
+        block, = recipe.parse(page("# example: ok run=b\n# expect: ready to go\nfleet one"))
+        self.assertEqual(block.expect, ("ready to go",))
+        with self.assertRaisesRegex(recipe.RecipeError, "exactly one confirm"):
+            recipe.parse(page("# example: bad run=b\n# confirm: yes please\nfleet one"))
+
     def test_rejects_an_unmarked_block(self):
         with self.assertRaisesRegex(recipe.RecipeError, "no marker"):
             recipe.parse(page("# example: first run=a\nfleet one", "fleet two"))
