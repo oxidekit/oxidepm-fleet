@@ -18,6 +18,11 @@ fn scanner_and_drift_checks() {
 }
 
 #[test]
+fn recipe_block_extractor() {
+    run_python("recipe_test.py");
+}
+
+#[test]
 fn pinned_view_contract() {
     run_python("contract_test.py");
 }
