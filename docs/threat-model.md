@@ -57,7 +57,7 @@ ends at the configured destination alias.
 
 ## Dependency and source checks
 
-The security job in `ci/checks.yml` is a local workflow recipe. Run
+The security job in `.github/workflows/checks.yml` runs on every push and pull request. Run
 `ci/security-gates.sh` and `python3 tests/security/source_gate_test.py` to
 check the source restrictions. The scanner catches named calls and the
 fixture checks the real CLI argument boundary.
