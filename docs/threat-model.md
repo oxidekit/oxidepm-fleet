@@ -30,28 +30,28 @@ ends at the configured destination alias.
 | Source changes introduce Git publication, tag creation or remote execution | The local security job scans product source for prohibited calls. The fake SSH fixture checks the approved export argument list. | `test_forbidden_calls_are_rejected_across_the_workspace`, `pull_uses_only_the_configured_ssh_route_and_verifies_output` |
 | Adapter packaging introduces a filesystem or network grant | Fleet currently has zero adapter grants. The source gate fails on the first adapter manifest. Packaging requires an approved grant and tests that pin the exact allowed paths and network access. | `test_standalone_fleet_has_no_adapter_manifest` |
 
-## Accepted risks pending owner sign-off
+## Accepted risks
 
-- **Accepted risk, needs owner sign-off.** An enrolled or compromised host can
+- **Accepted risk.** An enrolled or compromised host can
   sign misleading observations. Verify consequential claims against an
   independent source before acting.
-- **Accepted risk, needs owner sign-off.** A stolen signing key can speak for a
+- **Accepted risk.** A stolen signing key can speak for a
   peer until the receiver changes the pin. A stolen web key can read local web
   views until it is replaced. A process using the operator's UID can also read
   private Fleet state and imitate terminal input. Entrust key custody,
   revocation and account separation to the deployment operator.
-- **Accepted risk, needs owner sign-off.** An authorized local operator can
+- **Accepted risk.** An authorized local operator can
   impose a hold. Availability depends on operator policy and timely expiry
   or release.
-- **Accepted risk, needs owner sign-off.** A bundle carries commit metadata and
+- **Accepted risk.** A bundle carries commit metadata and
   file history. The sidecar establishes byte integrity and Git author metadata
   is self-reported. Independently confirm the sender and inspect the contents
   before publication.
-- **Accepted risk, needs owner sign-off.** Secret detection recognizes known
+- **Accepted risk.** Secret detection recognizes known
   formats. An opaque secret can look like ordinary text. The dashboard also
   serves operator-supplied recorded files, so the operator must keep these
   files and upstream collection inputs free of credentials.
-- **Accepted risk, needs owner sign-off.** The local checks use synthetic peers.
+- **Accepted risk.** The local checks use synthetic peers.
   Effective SSH restrictions, identity enrollment and the operator's local
   approval policy need verification on any deployment.
 
