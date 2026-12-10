@@ -208,3 +208,106 @@ fn count_lines(git: &Git<'_>, dir: &Path, blobs: &[Blob<'_>]) -> Result<u64, Fai
     }
     Ok(total)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Shared RFC 3339 inputs with the instant each names, or null when refused.
+    fn timestamp_cases() -> Vec<(String, Option<(i64, u32)>)> {
+        let rows: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../fleet-types/tests/fixtures/rfc3339.json"
+        ))
+        .unwrap();
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["input"].as_str().unwrap().to_owned(),
+                    serde_json::from_value(row["instant"].clone()).unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    const EARLIEST: &str = "0000-01-01T00:00:00+23:59";
+    const LATEST: &str = "9999-12-31T23:59:60.999999999-23:59";
+    const LAST_SECOND: i64 = 253_402_387_139;
+
+    fn policy(min: &str, max: &str) -> Result<Policy, Failure> {
+        Policy::new("a@b".into(), min, max, 1, 1, Vec::new())
+    }
+
+    fn dated(policy: &Policy, seconds: i64) -> bool {
+        let oid = "a".repeat(40);
+        let record = format!("{oid}\0a@b\0a@b\0{seconds}\0{seconds}\0");
+        policy.check_commits(record.as_bytes()).is_ok()
+    }
+
+    #[test]
+    fn date_limits_accept_the_pinned_rfc3339_forms() {
+        for (input, instant) in timestamp_cases() {
+            let accepted = instant.is_some();
+            assert_eq!(policy(&input, LATEST).is_ok(), accepted, "min {input:?}");
+            assert_eq!(policy(EARLIEST, &input).is_ok(), accepted, "max {input:?}");
+        }
+    }
+
+    #[test]
+    fn commit_dates_are_compared_with_the_exact_limit_instants() {
+        for (input, instant) in timestamp_cases() {
+            let Some((seconds, nanos)) = instant else {
+                continue;
+            };
+            let from = policy(&input, LATEST).unwrap();
+            assert!(!dated(&from, seconds - 1), "{input:?}");
+            assert_eq!(dated(&from, seconds), nanos == 0, "{input:?}");
+            // Likewise, some inputs sit in the last second the upper limit allows.
+            assert_eq!(
+                dated(&from, seconds + 1),
+                seconds < LAST_SECOND,
+                "{input:?}"
+            );
+            let until = policy(EARLIEST, &input).unwrap();
+            // One input is the lower limit itself, so nothing earlier is in the window.
+            assert_eq!(dated(&until, seconds - 1), input != EARLIEST, "{input:?}");
+            assert!(dated(&until, seconds), "{input:?}");
+            assert!(!dated(&until, seconds + 1), "{input:?}");
+        }
+    }
+
+    #[test]
+    fn commit_dates_beyond_any_calendar_are_refused() {
+        let policy = policy(EARLIEST, LATEST).unwrap();
+        for seconds in [i64::MIN, i64::MAX, 8_210_266_876_800, 253_402_387_200] {
+            assert!(!dated(&policy, seconds), "{seconds}");
+        }
+        assert!(dated(&policy, LAST_SECOND));
+    }
+
+    #[test]
+    fn date_limits_are_ordered_by_instant_across_offsets() {
+        for (earlier, later) in [
+            ("2026-01-01T01:00:00+01:00", "2026-01-01T00:00:01Z"),
+            ("2025-12-31T23:00:00-02:00", "2026-01-01T02:00:00+00:59"),
+            ("2026-01-01T00:00:00.1Z", "2026-01-01T00:00:00.2Z"),
+            ("2026-01-01T00:00:00.999999999Z", "2026-01-01T00:00:01Z"),
+            ("2025-12-31T23:59:59.999999999Z", "2025-12-31T23:59:60Z"),
+            ("2025-12-31T23:59:60.999999999Z", "2026-01-01T00:00:00Z"),
+        ] {
+            assert!(policy(earlier, later).is_ok(), "{earlier} {later}");
+            assert!(policy(later, earlier).is_err(), "{later} {earlier}");
+        }
+        for (one, same) in [
+            ("2026-01-01T01:00:00+01:00", "2026-01-01T00:00:00Z"),
+            ("2025-12-31T17:00:00-07:00", "2026-01-01t00:00:00+00:00"),
+            (
+                "2026-01-01T00:00:00.0000000019Z",
+                "2026-01-01 00:00:00.000000001z",
+            ),
+        ] {
+            assert!(policy(one, same).is_ok(), "{one} {same}");
+            assert!(policy(same, one).is_ok(), "{same} {one}");
+        }
+    }
+}

@@ -286,3 +286,52 @@ fn guard(home: &PrivateDir, now: u64) -> Result<GuardState> {
         GuardMode::Throttle | GuardMode::Freeze => GuardState::Held,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Shared RFC 3339 inputs with the instant each names, or null when refused.
+    fn timestamp_cases() -> Vec<(String, Option<(i64, u32)>)> {
+        let rows: serde_json::Value = serde_json::from_str(include_str!(
+            "../../fleet-types/tests/fixtures/rfc3339.json"
+        ))
+        .unwrap();
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["input"].as_str().unwrap().to_owned(),
+                    serde_json::from_value(row["instant"].clone()).unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn guard_sample_age_follows_the_second_the_timestamp_names() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = PrivateDir::create(&temp.path().join("home")).unwrap();
+        for (input, instant) in timestamp_cases() {
+            let sample = serde_json::json!({
+                "schema_version": 1, "written_at": input, "interval_seconds": 1,
+                "max_age_seconds": 1, "state": "ok",
+            });
+            home.replace("guard-status.json", &serde_json::to_vec(&sample).unwrap())
+                .unwrap();
+            let Some(seconds) = instant.and_then(|(seconds, _)| u64::try_from(seconds).ok()) else {
+                assert!(matches!(guard(&home, 0), Err(Error::Record)), "{input:?}");
+                continue;
+            };
+            let state = |now| guard(&home, now).unwrap();
+            assert!(matches!(state(seconds), GuardState::Open), "{input:?}");
+            assert!(
+                matches!(state(seconds + 1), GuardState::Unknown),
+                "{input:?}"
+            );
+            if let Some(before) = seconds.checked_sub(1) {
+                assert!(matches!(state(before), GuardState::Unknown), "{input:?}");
+            }
+        }
+    }
+}

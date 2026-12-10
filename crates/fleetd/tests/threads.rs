@@ -78,3 +78,31 @@ fn thread_snapshot_orders_messages_acks_and_lane_events() {
         include_str!("fixtures/thread.txt"),
     );
 }
+
+#[test]
+fn thread_times_are_written_to_the_second_in_utc() {
+    for (at, time) in [
+        (0, "1970-01-01 00:00:00 UTC"),
+        (59, "1970-01-01 00:00:59 UTC"),
+        (951_782_400, "2000-02-29 00:00:00 UTC"),
+        (1_796_475_601, "2026-12-05 13:00:01 UTC"),
+        (4_102_444_800, "2100-01-01 00:00:00 UTC"),
+        (253_402_207_201, "9999-12-30 22:00:01 UTC"),
+        (253_402_300_799, "9999-12-31 23:59:59 UTC"),
+        (u64::MAX, "Unix 18446744073709551615"),
+    ] {
+        let view = thread::ThreadView {
+            id: fleet_types::Hex::new([0; 16]),
+            entries: vec![thread::Entry {
+                at,
+                data: thread::EntryData::LaneEvent {
+                    lane: "build".parse().unwrap(),
+                    event: AuditKind::GateVerdict,
+                    seq: 1,
+                },
+            }],
+        };
+        let expected = format!("{time}  Lane build · gate verdict");
+        assert_eq!(view.render_text().lines().nth(1), Some(expected.as_str()));
+    }
+}

@@ -390,3 +390,40 @@ async fn quiet_stream_refreshes_on_the_timer() {
     .is_err());
     assert_eq!(source.0.load(Ordering::Relaxed), 3);
 }
+
+/// Shared RFC 3339 inputs with the instant each names, or null when refused.
+fn timestamp_cases() -> Vec<(String, Option<(i64, u32)>)> {
+    let rows: serde_json::Value = serde_json::from_str(include_str!(
+        "../../fleet-types/tests/fixtures/rfc3339.json"
+    ))
+    .unwrap();
+    rows.as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["input"].as_str().unwrap().to_owned(),
+                serde_json::from_value(row["instant"].clone()).unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn every_snapshot_timestamp_field_accepts_the_same_rfc3339_forms() {
+    for (input, instant) in timestamp_cases() {
+        for field in ["generated_at", "hold_until", "stale_since", "last_commit"] {
+            let mut value = document();
+            match field {
+                "generated_at" => value[field] = json!(input),
+                "last_commit" => {
+                    value["lanes"][0][field] =
+                        json!({"hash": "abc", "subject": "work", "at": input});
+                }
+                _ => value["lanes"][0][field] = json!(input),
+            }
+            let read = Snapshot::from_http(&serde_json::to_vec(&value).unwrap());
+            assert_eq!(read.is_ok(), instant.is_some(), "{field} {input:?}");
+        }
+    }
+}

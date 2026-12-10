@@ -322,3 +322,81 @@ fn report_window_accepts_durations_and_offsets() {
         assert!(Window::parse(bad, NOW).is_err(), "{bad}");
     }
 }
+
+/// Shared RFC 3339 inputs with the instant each names, or null when refused.
+fn timestamp_cases() -> Vec<(String, Option<(i64, u32)>)> {
+    let rows: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fleet-types/tests/fixtures/rfc3339.json"
+    ))
+    .unwrap();
+    rows.as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["input"].as_str().unwrap().to_owned(),
+                serde_json::from_value(row["instant"].clone()).unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn report_window_start_is_the_second_the_timestamp_names() {
+    for (input, instant) in timestamp_cases() {
+        let seconds = instant.and_then(|(seconds, _)| u64::try_from(seconds).ok());
+        let start = Window::parse(&input, u64::MAX).map(|window| window.since);
+        assert_eq!(start.ok(), seconds, "{input:?}");
+    }
+}
+
+#[test]
+fn open_questions_are_listed_from_the_second_they_were_asked() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = PrivateDir::create(&temp.path().join("desk")).unwrap();
+    for (input, instant) in timestamp_cases() {
+        write(
+            &home,
+            "report-questions.json",
+            value!({"status": "ok", "stale_since": null, "data": {"skipped": 0, "questions": [
+                {"id": "pick", "text": "Which?", "status": "open", "asked_at": input,
+                 "recommended_default": null}
+            ]}}),
+        );
+        let listed = |now| {
+            let mut section = Section {
+                title: "Decisions",
+                claims: Vec::new(),
+            };
+            let window = Window { since: 0, now };
+            recorded::decisions(Some(&home), window, &mut section);
+            assert_eq!(section.claims.len(), 1, "{input:?}");
+            section.claims[0].text.starts_with("pick recorded open")
+        };
+        let Some(seconds) = instant.and_then(|(seconds, _)| u64::try_from(seconds).ok()) else {
+            assert!(!listed(u64::MAX), "{input:?}");
+            continue;
+        };
+        assert!(listed(seconds), "{input:?}");
+        if let Some(before) = seconds.checked_sub(1) {
+            assert!(!listed(before), "{input:?}");
+        }
+    }
+}
+
+#[test]
+fn report_dates_are_written_to_the_minute_in_utc() {
+    for (seconds, text) in [
+        (0, "1970-01-01 00:00 UTC"),
+        (59, "1970-01-01 00:00 UTC"),
+        (86_399, "1970-01-01 23:59 UTC"),
+        (951_782_400, "2000-02-29 00:00 UTC"),
+        (1_796_475_600, "2026-12-05 13:00 UTC"),
+        (4_102_444_800, "2100-01-01 00:00 UTC"),
+        (253_402_207_201, "9999-12-30 22:00 UTC"),
+        (253_402_300_799, "9999-12-31 23:59 UTC"),
+        (u64::MAX, "18446744073709551615"),
+    ] {
+        assert_eq!(date(seconds), text);
+    }
+}

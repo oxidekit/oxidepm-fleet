@@ -125,3 +125,29 @@ fn holds_use_known_sources_and_clean_bounded_text() {
     assert!(cleaned.as_str().starts_with("Pause "));
     assert_eq!(cleaned.as_str().len(), 256);
 }
+
+/// Shared RFC 3339 inputs with the instant each names, or null when refused.
+fn timestamp_cases() -> Vec<(String, Option<(i64, u32)>)> {
+    let rows: serde_json::Value = serde_json::from_str(include_str!(
+        "../../fleet-types/tests/fixtures/rfc3339.json"
+    ))
+    .unwrap();
+    rows.as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["input"].as_str().unwrap().to_owned(),
+                serde_json::from_value(row["instant"].clone()).unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn hold_expiry_timestamps_name_the_pinned_seconds() {
+    for (input, instant) in timestamp_cases() {
+        let seconds = instant.and_then(|(seconds, _)| u64::try_from(seconds).ok());
+        assert_eq!(fleetd::holds::timestamp(&input).ok(), seconds, "{input:?}");
+    }
+}
