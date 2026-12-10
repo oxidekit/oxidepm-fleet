@@ -24,8 +24,8 @@ unsafe_code = "forbid"
 all = "warn"
 
 [workspace.dependencies]
-chrono = { version = "0.4", default-features = false, features = ["std"] }
 hex = "0.4"
+jiff = { version = "0.2", default-features = false }
 regex = "1.12"
 rusqlite = { version = "0.41", default-features = false, features = ["bundled", "fallible_uint"] }
 rustix = { version = "1.1", features = ["fs", "process"] }

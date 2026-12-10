@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use chrono::{DateTime, FixedOffset, Utc};
+use fleet_types::time::Rfc3339;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 
 use super::git::{is_oid, nul_fields, Git, OUTPUT_LIMIT};
@@ -10,8 +10,8 @@ const BLOB_LIMIT: usize = 2 * 1024 * 1024;
 
 pub struct Policy {
     author: String,
-    min: DateTime<FixedOffset>,
-    max: DateTime<FixedOffset>,
+    min: Rfc3339,
+    max: Rfc3339,
     pub(super) max_bytes: u64,
     max_lines: u64,
     frozen: GlobSet,
@@ -26,7 +26,7 @@ impl Policy {
         max_lines: u64,
         frozen: Vec<String>,
     ) -> Result<Self, Failure> {
-        let parse = |date| DateTime::parse_from_rfc3339(date).map_err(|_| Failure::Policy);
+        let parse = |date| Rfc3339::parse(date).ok_or(Failure::Policy);
         let min = parse(date_min)?;
         let max = parse(date_max)?;
         if min > max
@@ -76,7 +76,7 @@ impl Policy {
                 let date = date
                     .parse()
                     .ok()
-                    .and_then(DateTime::<Utc>::from_timestamp_secs)
+                    .map(Rfc3339::from_unix_seconds)
                     .ok_or(Failure::Date)?;
                 if date < self.min || date > self.max {
                     return Err(Failure::Date);

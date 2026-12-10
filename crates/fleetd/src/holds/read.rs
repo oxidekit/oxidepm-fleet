@@ -1,4 +1,5 @@
 use fleet_store::Observation;
+use fleet_types::time::Rfc3339;
 use fleet_types::{HoldOrigin, HoldPanel, HoldRecord, Label, Text};
 use serde::Deserialize;
 
@@ -126,9 +127,8 @@ pub fn guard_holds(bytes: &[u8], now: u64) -> Result<Vec<HoldRecord>, HoldError>
 }
 
 pub fn timestamp(value: &str) -> Result<u64, HoldError> {
-    chrono::DateTime::parse_from_rfc3339(value)
-        .ok()
-        .and_then(|time| u64::try_from(time.timestamp()).ok())
+    Rfc3339::parse(value)
+        .and_then(|time| u64::try_from(time.unix_seconds()).ok())
         .ok_or(HoldError::Invalid)
 }
 

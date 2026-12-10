@@ -5,9 +5,9 @@ use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::path::Path;
 
-use chrono::{DateTime, Utc};
 use fleet_fed::{collector, registry::Registry};
 use fleet_store::{private::PrivateDir, Store, StoreError};
+use fleet_types::time::{utc_to_the_minute, Rfc3339};
 use fleet_types::{Activity, Health, Hex, Text, Version};
 use serde::{Serialize, Serializer};
 use sha2::{Digest, Sha256};
@@ -34,9 +34,7 @@ impl Window {
                 .filter(|duration| (3600..=30 * 86_400).contains(duration))
                 .map(|duration| now.saturating_sub(duration))
         } else {
-            DateTime::parse_from_rfc3339(since)
-                .ok()
-                .and_then(|time| u64::try_from(time.timestamp()).ok())
+            Rfc3339::parse(since).and_then(|time| u64::try_from(time.unix_seconds()).ok())
         };
         let since = timestamp.filter(|at| *at <= now).ok_or_else(|| {
             io::Error::new(
@@ -357,11 +355,8 @@ fn digest(bytes: &[u8]) -> String {
 fn date(seconds: u64) -> String {
     i64::try_from(seconds)
         .ok()
-        .and_then(DateTime::<Utc>::from_timestamp_secs)
-        .map_or_else(
-            || seconds.to_string(),
-            |at| at.format("%Y-%m-%d %H:%M UTC").to_string(),
-        )
+        .and_then(utc_to_the_minute)
+        .unwrap_or_else(|| seconds.to_string())
 }
 
 #[cfg(test)]

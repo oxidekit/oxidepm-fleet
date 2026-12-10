@@ -1,7 +1,7 @@
 use std::io::Read;
 
-use chrono::DateTime;
 use fleet_store::private::PrivateDir;
+use fleet_types::time::Rfc3339;
 use fleet_types::{Label, Version};
 use serde::{de::DeserializeOwned, Deserialize};
 
@@ -344,9 +344,8 @@ pub(super) fn decisions(home: Option<&PrivateDir>, window: Window, section: &mut
         return;
     };
     for (index, question) in questions.questions.iter().enumerate() {
-        let at = DateTime::parse_from_rfc3339(&question.asked_at)
-            .ok()
-            .and_then(|at| u64::try_from(at.timestamp()).ok());
+        let at =
+            Rfc3339::parse(&question.asked_at).and_then(|at| u64::try_from(at.unix_seconds()).ok());
         if !matches!(question.status, QuestionStatus::Open) || at.is_none_or(|at| at > window.now) {
             continue;
         }

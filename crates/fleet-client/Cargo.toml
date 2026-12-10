@@ -10,7 +10,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-chrono.workspace = true
 fleet-store = { path = "../fleet-store" }
 fleet-types = { path = "../fleet-types" }
 futures-util = "0.3"

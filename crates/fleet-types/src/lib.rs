@@ -10,6 +10,7 @@ mod train;
 pub use train::*;
 mod values;
 
+pub mod time;
 pub use records::*;
 pub use sessions::*;
 pub use values::*;

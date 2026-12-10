@@ -10,7 +10,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-chrono.workspace = true
 ed25519-dalek = "3"
 fleet-store = { path = "../fleet-store" }
 fleet-types = { path = "../fleet-types" }

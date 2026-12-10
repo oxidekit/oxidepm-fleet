@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::time::Duration;
 
-use chrono::DateTime;
 use fleet_store::{ObservationTiming, Store};
+use fleet_types::time::Rfc3339;
 use fleet_types::{Lane, LaneState};
 use futures_util::{stream, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -124,7 +124,7 @@ impl Snapshot {
             None => return Err(Error::Invalid),
         }
         let snapshot: Self = serde_json::from_value(document).map_err(|_| Error::Invalid)?;
-        let date = |value: &str| DateTime::parse_from_rfc3339(value).is_ok();
+        let date = |value: &str| Rfc3339::parse(value).is_some();
         let mut names = std::collections::BTreeSet::new();
         if !date(&snapshot.generated_at)
             || snapshot.sources.lanes.files > 256

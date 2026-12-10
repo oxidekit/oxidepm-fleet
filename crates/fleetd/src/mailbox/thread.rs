@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
-use chrono::{DateTime, Utc};
 use fleet_store::{DeliveryState, LaneEvent, Store, StoreError};
+use fleet_types::time::utc_to_the_second;
 use fleet_types::{AuditKind, Label, LaneId, MaskedLabel, MessageId, Text};
 use serde::Serialize;
 
@@ -115,11 +115,8 @@ impl ThreadView {
         for entry in &self.entries {
             let time = i64::try_from(entry.at)
                 .ok()
-                .and_then(|at| DateTime::<Utc>::from_timestamp(at, 0))
-                .map_or_else(
-                    || format!("Unix {}", entry.at),
-                    |at| at.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
-                );
+                .and_then(utc_to_the_second)
+                .unwrap_or_else(|| format!("Unix {}", entry.at));
             match &entry.data {
                 EntryData::Message {
                     id,

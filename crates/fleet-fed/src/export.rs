@@ -1,9 +1,9 @@
 use std::io::Write;
 use std::num::NonZeroU64;
 
-use chrono::DateTime;
 use fleet_store::private::PrivateDir;
 use fleet_store::{ObservationTiming, Store, StoreError};
+use fleet_types::time::Rfc3339;
 use fleet_types::{
     Activity, Bounded, GuardState, Health, Hex, HostStatus, Label, LaneCounts, LaneState,
     Resources, Session, Version,
@@ -273,8 +273,8 @@ fn guard(home: &PrivateDir, now: u64) -> Result<GuardState> {
         return Ok(GuardState::Unknown);
     };
     let sample: GuardSample = decode(&bytes, 256 * 1024)?;
-    let written = DateTime::parse_from_rfc3339(&sample.written_at).map_err(|_| Error::Record)?;
-    let written = u64::try_from(written.timestamp()).map_err(|_| Error::Record)?;
+    let written = Rfc3339::parse(&sample.written_at).ok_or(Error::Record)?;
+    let written = u64::try_from(written.unix_seconds()).map_err(|_| Error::Record)?;
     let age_limit = sample
         .max_age_seconds
         .unwrap_or_else(|| sample.interval_seconds.saturating_mul(3));
