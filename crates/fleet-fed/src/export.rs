@@ -10,7 +10,7 @@ use fleet_types::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::collector::excerpts::{self, Excerpts};
+use crate::collector::excerpts::{self, Excerpts, StoredExcerpt};
 use crate::registry::Registry;
 use crate::sign::{HostKey, Signed};
 use crate::{decode, encode, read_optional, Error, Result};
@@ -110,15 +110,22 @@ pub(crate) fn verified_export(
     registry: &Registry,
     expected: &Label,
     now: u64,
-) -> Result<(SignedStatus, Option<Excerpts>)> {
+) -> Result<(SignedStatus, Vec<StoredExcerpt>)> {
     let export: Export = decode(bytes, MAX_EXPORT)?;
     export.check_excerpts()?;
+    let excerpts = export.excerpts;
     let snapshot = Signed {
         payload: export.payload,
         signature: export.signature,
     };
     let status = verify_status(snapshot, registry, expected, now)?;
-    Ok((status, export.excerpts))
+    let logs = excerpts
+        .as_deref()
+        .unwrap_or(&[])
+        .iter()
+        .map(excerpts::Excerpt::escaped)
+        .collect::<Result<Vec<_>>>()?;
+    Ok((status, logs))
 }
 
 fn verify_status(

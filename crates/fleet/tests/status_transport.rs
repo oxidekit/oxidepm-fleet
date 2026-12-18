@@ -316,3 +316,103 @@ esac
         r"\u{1b}[31mapprove --yes\n\u{3c}b\u{3e}\u{202e}"
     );
 }
+
+#[test]
+fn collector_preserves_healthy_peers_when_excerpts_have_markup_before_at() {
+    let temp = tempfile::tempdir().unwrap();
+    let owner = create(temp.path(), "owner");
+    let other = create(temp.path(), "other");
+    let coordinator = create(temp.path(), "desk");
+    for (home, name) in [(&owner, "build"), (&other, "test")] {
+        home.replace(
+            "hosts.toml",
+            format!("schema = 1\nlocal = '{name}'\npeers = []\n").as_bytes(),
+        )
+        .unwrap();
+    }
+    let key = |home| {
+        String::from_utf8(success(
+            fleet(home).args(["hosts", "init-key"]).output().unwrap(),
+        ))
+        .unwrap()
+    };
+    let build_key = key(&owner);
+    let test_key = key(&other);
+    let inventory = format!(
+        "schema = 1\nlocal = 'desk'\n\
+        [[peers]]\nname = 'build'\nsigning_key = '{}'\n\
+        [peers.transport]\ntransport = 'ssh'\naccess = 'build-export'\njumps = []\n\
+        [[peers]]\nname = 'test'\nsigning_key = '{}'\n\
+        [peers.transport]\ntransport = 'ssh'\naccess = 'test-export'\njumps = []\n",
+        build_key.trim(),
+        test_key.trim(),
+    );
+    coordinator
+        .replace("hosts.toml", inventory.as_bytes())
+        .unwrap();
+    for file in ["ssh_config", "known_hosts"] {
+        coordinator.replace(file, b"# fixture\n").unwrap();
+    }
+    let bin = temp.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    let script = bin.join("ssh");
+    fs::write(
+        &script,
+        format!(
+            r#"#!/bin/sh
+set -eu
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --) shift; break;;
+    esac
+    shift
+done
+case "$1" in
+    build-export) FLEET_HOME='{owner}' exec '{fleet}' export;;
+    test-export) FLEET_HOME='{other}' exec '{fleet}' export;;
+    *) exit 71;;
+esac
+"#,
+            owner = owner.path().display(),
+            other = other.path().display(),
+            fleet = FLEET,
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+
+    let logs = serde_json::json!({
+        "schema": 1,
+        "entries": [
+            {"seq": 1, "level": "error", "text": "failed parsing <@example.com>"},
+            {"seq": 2, "level": "error", "text": "\n@example.com"}
+        ]
+    });
+    owner
+        .replace("log-excerpts.json", logs.to_string().as_bytes())
+        .unwrap();
+    success(fleet(&owner).args(["hosts", "publish"]).output().unwrap());
+    success(fleet(&other).args(["hosts", "publish"]).output().unwrap());
+
+    let collected: Value = serde_json::from_slice(&success(
+        fleet(&coordinator)
+            .env("PATH", &bin)
+            .args(["hosts", "collect"])
+            .output()
+            .unwrap(),
+    ))
+    .unwrap();
+    assert_eq!(collected["hosts"][0]["host"], "build");
+    assert_eq!(collected["hosts"][0]["freshness"], "fresh");
+    assert_eq!(collected["hosts"][1]["host"], "test");
+    assert_eq!(collected["hosts"][1]["freshness"], "fresh");
+
+    let stored: Value = serde_json::from_slice(&success(
+        fleet(&coordinator)
+            .args(["hosts", "logs", "build"])
+            .output()
+            .unwrap(),
+    ))
+    .unwrap();
+    assert_eq!(stored.as_array().unwrap().len(), 2);
+}

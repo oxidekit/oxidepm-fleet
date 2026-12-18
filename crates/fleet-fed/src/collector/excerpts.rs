@@ -57,10 +57,11 @@ impl Excerpt {
     }
 
     pub(crate) fn escaped(&self) -> Result<StoredExcerpt> {
+        reject_secret_like(&self.text).map_err(|_| Error::Record)?;
         let mut text = String::new();
         for ch in self.text.chars() {
             match ch {
-                '<' | '>' | '&' => text.extend(ch.escape_unicode()),
+                '<' | '>' | '&' | '@' => text.extend(ch.escape_unicode()),
                 '\\' => text.extend(ch.escape_default()),
                 ' '..='~' => text.push(ch),
                 _ => text.extend(ch.escape_default()),
@@ -87,7 +88,11 @@ pub(crate) fn load(home: &PrivateDir) -> Result<Option<Excerpts>> {
     }
     let tail: Vec<_> = entries
         .iter()
-        .filter(|row| row.level.error_class() && reject_secret_like(&row.text).is_ok())
+        .filter(|row| {
+            row.level.error_class()
+                && reject_secret_like(&row.text).is_ok()
+                && row.escaped().is_ok()
+        })
         .rev()
         .take(BATCH_LIMIT)
         .cloned()

@@ -124,13 +124,15 @@ async fn collect(
         let mut alerts = Vec::new();
         for peer in registry.peers() {
             let bytes = pull(home, &peer.transport).await.ok();
-            if let Some(update) =
-                collector::record(home, registry, peer, bytes.as_deref(), fleetd::unix_now()?)?
-            {
-                alerts.extend(fleetd::alerts::changes(
-                    update.previous.as_ref(),
-                    &update.current,
-                ));
+            match collector::record(home, registry, peer, bytes.as_deref(), fleetd::unix_now()?) {
+                Ok(Some(update)) => {
+                    alerts.extend(fleetd::alerts::changes(
+                        update.previous.as_ref(),
+                        &update.current,
+                    ));
+                }
+                Ok(None) | Err(fleet_fed::Error::Record) => (),
+                Err(error) => return Err(error.into()),
             }
         }
         let hosts = collector::views(home, registry, fleetd::unix_now()?)?;

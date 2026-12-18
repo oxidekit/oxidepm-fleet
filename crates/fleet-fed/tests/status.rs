@@ -291,3 +291,48 @@ fn collector_rejects_changed_excerpts_and_older_records_and_bounds_history() {
     assert_eq!(view(1005).freshness, Freshness::Stale);
     assert_eq!(view(1005).status.unwrap().generation, 3);
 }
+
+#[test]
+fn collector_accepts_markup_and_newline_before_at_in_excerpts() {
+    use fleet_fed::collector::{self, Freshness};
+    use std::fs;
+
+    let (_sender, sender) = home();
+    let (_receiver, receiver) = home();
+    let owner = inventory(&sender, "schema = 1\nlocal = 'build'\npeers = []\n");
+    let key = HostKey::initialize(&sender).unwrap().public_key();
+    let registry = inventory(
+        &receiver,
+        &format!(
+            "schema = 1\nlocal = 'desk'\n[[peers]]\nname = 'build'\nsigning_key = '{key}'\n\
+             [peers.transport]\ntransport = 'ssh'\naccess = 'build-export'\njumps = []\n"
+        ),
+    );
+    let peer = registry.peer(&label("build")).unwrap();
+    sender
+        .replace(
+            "log-excerpts.json",
+            &serde_json::to_vec(&json!({
+                "schema": 1,
+                "entries": [
+                    {"seq": 1, "level": "error", "text": "failed parsing <@example.com>"},
+                    {"seq": 2, "level": "error", "text": "\n@example.com"}
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    export::publish(&sender, &owner, 1000).unwrap();
+    let frame = fs::read(sender.path().join("export.json")).unwrap();
+    assert!(
+        collector::record(&receiver, &registry, peer, Some(&frame), 1001)
+            .unwrap()
+            .is_some()
+    );
+    let views = collector::views(&receiver, &registry, 1001).unwrap();
+    assert_eq!(views[0].freshness, Freshness::Fresh);
+    let logs = collector::logs(&receiver, peer).unwrap();
+    assert_eq!(logs.len(), 2);
+    assert_eq!(logs[0].seq, 1);
+    assert_eq!(logs[1].seq, 2);
+}
