@@ -224,3 +224,80 @@ fn old_pending_records_keep_their_message_and_recipient() {
     assert!(store.ack(rows[0].message.id, &recipient, 103).unwrap());
     assert_eq!(store.verify_chain().unwrap(), 2);
 }
+
+#[test]
+fn deferred_messages_on_paused_thread_never_expire_active_inbox() {
+    let (_home, mut store) = open();
+    let limits = MailboxLimits {
+        inbox_max: positive(2),
+        loop_messages: positive(2),
+        loop_minutes: positive(1),
+        ..Default::default()
+    };
+    let recipient = LaneId::new("operator").unwrap();
+    let active_1 = store
+        .send_with_limits(message("good", "operator"), 100, limits)
+        .unwrap();
+    let active_2 = store
+        .send_with_limits(message("good", "operator"), 101, limits)
+        .unwrap();
+
+    // Fill the thread activity window between operator and noisy so subsequent
+    // sends from noisy to operator pause the thread and become deferred.
+    store
+        .send_with_limits(message("operator", "noisy"), 102, limits)
+        .unwrap();
+    store
+        .send_with_limits(message("operator", "noisy"), 103, limits)
+        .unwrap();
+
+    let mut deferred_ids = Vec::new();
+    for at in 104..109 {
+        deferred_ids.push(
+            store
+                .send_with_limits(message("noisy", "operator"), at, limits)
+                .unwrap(),
+        );
+    }
+
+    let pending = store.list_inbox(&recipient, 109, false, 10).unwrap();
+    let pending_ids: Vec<_> = pending.iter().map(|row| row.message.id).collect();
+    assert_eq!(pending_ids.len(), 2);
+    assert!(pending_ids.contains(&active_1));
+    assert!(pending_ids.contains(&active_2));
+    assert_eq!(
+        store
+            .message(active_1, &recipient, 109)
+            .unwrap()
+            .unwrap()
+            .state,
+        DeliveryState::Pending
+    );
+    assert_eq!(
+        store
+            .message(active_2, &recipient, 109)
+            .unwrap()
+            .unwrap()
+            .state,
+        DeliveryState::Pending
+    );
+
+    // Resuming releases only the deferred messages retained under the deferred cap.
+    let paused = store.threads(Some(&recipient)).unwrap();
+    assert_eq!(paused.len(), 1);
+    assert!(store.resume_thread(paused[0].id, 110).unwrap());
+    let pending_after_resume = store.list_inbox(&recipient, 111, false, 10).unwrap();
+    let active_after: Vec<_> = pending_after_resume
+        .iter()
+        .map(|row| row.message.id)
+        .collect();
+    assert!(active_after.contains(&active_1));
+    assert!(active_after.contains(&active_2));
+    let retained_deferred = deferred_ids
+        .iter()
+        .filter(|id| active_after.contains(id))
+        .count();
+    assert_eq!(retained_deferred, 2);
+    assert!(active_after.contains(&deferred_ids[3]));
+    assert!(active_after.contains(&deferred_ids[4]));
+}

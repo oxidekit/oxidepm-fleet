@@ -155,10 +155,11 @@ pub(super) fn enforce_inbox(
     recipient: &LaneId,
     now: u64,
     limits: MailboxLimits,
+    deferred: bool,
 ) -> Result<()> {
     let count: u64 = tx.query_row(
-        "SELECT count(*) FROM messages WHERE recipient=?1 AND state='pending' AND expires_at>?2",
-        params![recipient.as_str(), now],
+        "SELECT count(*) FROM messages WHERE recipient=?1 AND deferred=?2 AND state='pending' AND expires_at>?3",
+        params![recipient.as_str(), deferred, now],
         |row| row.get(0),
     )?;
     let excess = count.saturating_sub(u64::from(limits.inbox_max.get()));
@@ -167,10 +168,13 @@ pub(super) fn enforce_inbox(
     }
     tx.execute(
         "UPDATE messages SET state='expired' WHERE id IN (
-        SELECT id FROM messages WHERE recipient=?1 AND state='pending' AND expires_at>?2
-        ORDER BY created_at, rowid LIMIT ?3)",
-        params![recipient.as_str(), now, excess],
+        SELECT id FROM messages WHERE recipient=?1 AND deferred=?2 AND state='pending' AND expires_at>?3
+        ORDER BY created_at, rowid LIMIT ?4)",
+        params![recipient.as_str(), deferred, now, excess],
     )?;
+    if deferred {
+        return Ok(());
+    }
     let previous = tx
         .query_row(
             "SELECT last_at, unreported FROM mailbox_notices WHERE recipient=?1",

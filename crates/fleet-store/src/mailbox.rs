@@ -134,7 +134,7 @@ impl Store {
             ],
         )?;
         log(&tx, &message, &message.from, AuditKind::MessageSent, now)?;
-        mailbox_limits::enforce_inbox(&tx, &message.to, now, limits)?;
+        mailbox_limits::enforce_inbox(&tx, &message.to, now, limits, deferred)?;
         record(&tx)?;
         tx.commit()?;
         Ok(id)
