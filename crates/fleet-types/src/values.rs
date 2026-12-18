@@ -259,40 +259,43 @@ impl<const MAX: usize> Text<MAX> {
         if value.len() > MAX {
             return Err(ValidationError::Size);
         }
-
-        let mut characters = value.chars().peekable();
-        let mut clean = String::with_capacity(value.len());
-        while let Some(character) = characters.next() {
-            match character {
-                '\x1b' => match characters.peek() {
-                    Some('[') => {
-                        characters.next();
-                        discard_csi(&mut characters);
-                    }
-                    Some(']' | 'P' | 'X' | '^' | '_') => {
-                        characters.next();
-                        discard_control_string(&mut characters);
-                    }
-                    Some(' '..='~') => {
-                        while characters.next_if(|c| (' '..='/').contains(c)).is_some() {}
-                        characters.next_if(|c| ('0'..='~').contains(c));
-                    }
-                    _ => (),
-                },
-                '\u{009b}' => discard_csi(&mut characters),
-                '\u{0090}' | '\u{0098}' | '\u{009d}'..='\u{009f}' => {
-                    discard_control_string(&mut characters);
-                }
-                safe if display_character(safe) => clean.push(safe),
-                _ => (),
-            }
-        }
-        Self::new(clean)
+        Self::new(strip_terminal_input(value))
     }
 
     pub fn as_str(&self) -> &str {
         &self.0.value
     }
+}
+
+pub fn strip_terminal_input(value: &str) -> String {
+    let mut characters = value.chars().peekable();
+    let mut clean = String::with_capacity(value.len());
+    while let Some(character) = characters.next() {
+        match character {
+            '\x1b' => match characters.peek() {
+                Some('[') => {
+                    characters.next();
+                    discard_csi(&mut characters);
+                }
+                Some(']' | 'P' | 'X' | '^' | '_') => {
+                    characters.next();
+                    discard_control_string(&mut characters);
+                }
+                Some(' '..='~') => {
+                    while characters.next_if(|c| (' '..='/').contains(c)).is_some() {}
+                    characters.next_if(|c| ('0'..='~').contains(c));
+                }
+                _ => (),
+            },
+            '\u{009b}' => discard_csi(&mut characters),
+            '\u{0090}' | '\u{0098}' | '\u{009d}'..='\u{009f}' => {
+                discard_control_string(&mut characters);
+            }
+            safe if display_character(safe) => clean.push(safe),
+            _ => (),
+        }
+    }
+    clean
 }
 
 fn discard_csi(characters: &mut std::iter::Peekable<std::str::Chars<'_>>) {

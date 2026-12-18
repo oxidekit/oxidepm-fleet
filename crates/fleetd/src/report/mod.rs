@@ -336,8 +336,15 @@ fn enum_label(value: impl Serialize) -> String {
 }
 
 fn public_text(value: &str) -> String {
-    let value = &value[..value.floor_char_boundary(512)];
-    Text::<512>::from_terminal_input(value).map_or_else(
+    if fleet_types::reject_secret_like(value).is_err() {
+        return "[unavailable]".to_owned();
+    }
+    let clean = fleet_types::strip_terminal_input(value);
+    if fleet_types::reject_secret_like(&clean).is_err() {
+        return "[unavailable]".to_owned();
+    }
+    let truncated = &clean[..clean.floor_char_boundary(512)];
+    Text::<512>::new(truncated).map_or_else(
         |_| "[unavailable]".to_owned(),
         |text| {
             text.as_str()

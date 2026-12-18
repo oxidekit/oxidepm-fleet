@@ -401,3 +401,51 @@ fn report_dates_are_written_to_the_minute_in_utc() {
         assert_eq!(date(seconds), text);
     }
 }
+
+#[test]
+fn public_text_rejects_secrets_straddling_the_truncation_limit() {
+    let prefix = "a".repeat(500);
+    let token = format!("{}{}", "ghp_", "0123456789abcdefghij");
+    let straddling = format!("{prefix}{token}");
+    let sanitized = public_text(&straddling);
+    assert_eq!(sanitized, "[unavailable]");
+    assert!(!sanitized.contains("ghp_"));
+
+    let split_by_ansi = format!("{prefix}{}01234567\x1b[31m89abcdefghij", "ghp_");
+    let sanitized_ansi = public_text(&split_by_ansi);
+    assert_eq!(sanitized_ansi, "[unavailable]");
+    assert!(!sanitized_ansi.contains("ghp_"));
+
+    let benign_long = format!("\x1b[31m{}\x1b[0m", "b".repeat(520));
+    assert_eq!(public_text(&benign_long), "b".repeat(512));
+
+    let temp = tempfile::tempdir().unwrap();
+    let home = PrivateDir::create(&temp.path().join("desk")).unwrap();
+    write(
+        &home,
+        "report-questions.json",
+        value!({
+            "status": "ok",
+            "stale_since": null,
+            "data": {
+                "skipped": 0,
+                "questions": [{
+                    "id": "secret-check",
+                    "text": straddling,
+                    "status": "open",
+                    "asked_at": "2026-12-05T12:00:00Z",
+                    "recommended_default": null
+                }]
+            }
+        }),
+    );
+    let report = build(home.path(), Window::parse("1d", NOW).unwrap()).unwrap();
+    let md = markdown(&report);
+    let mut json_out = Vec::new();
+    json(&report, &mut json_out).unwrap();
+    let json_text = String::from_utf8(json_out).unwrap();
+    assert!(md.contains(r"\[unavailable\]"));
+    assert!(!md.contains("ghp_"));
+    assert!(json_text.contains("[unavailable]"));
+    assert!(!json_text.contains("ghp_"));
+}
