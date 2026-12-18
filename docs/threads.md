@@ -44,5 +44,5 @@ body byte count, SHA-256, request time, and the status
 first record. The request stores a digest and size of the queued body.
 Normal mailbox delivery and acknowledgment still apply.
 
-The terminal hand-in is a later item (FL-10b) and awaits an approved
+Automatic terminal delivery is not implemented yet and awaits an approved
 relay adapter.

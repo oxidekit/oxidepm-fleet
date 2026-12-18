@@ -99,6 +99,31 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual([block.name for block in blocks], ["config", "other"])
         self.assertEqual(blocks[1].command, "```\nfleet")
 
+    def test_version_checks_accept_oxidepm_0_5_0_and_later(self):
+        import proof  # noqa: E402
+
+        for accepted in (
+            ["oxidepm", "0.5.0"],
+            ["oxidepm", "0.5.1"],
+            ["oxidepm", "0.6.0"],
+            ["oxidepm", "0.6.0-rc.1"],
+            ["oxidepm", "1.0.0"],
+        ):
+            self.assertTrue(proof.version_at_least(accepted), accepted)
+        for rejected in (
+            ["oxidepm", "0.4.9"],
+            ["oxidepm", "0.5.0-rc.1"],
+            ["oxidepm", "unknown"],
+            [],
+        ):
+            self.assertFalse(proof.version_at_least(rejected), rejected)
+
+        blocks = recipe.load(ROOT / "docs/recipes/two-machine-fleet.md")
+        versions = next(block for block in blocks if block.name == "versions")
+        for sample in ("oxidepm 0.5.0\nfleet 0.1.0\n", "oxidepm 0.6.0\nfleet 0.1.0\n"):
+            for expected in versions.expect:
+                self.assertIn(expected, sample)
+
 
 if __name__ == "__main__":
     unittest.main()

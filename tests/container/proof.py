@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -14,9 +15,21 @@ from scenarios import HOSTS, SCENARIOS, participants
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFERRED = {"omarchy-plugin": "not run: FL-20 not built"}
+DEFERRED = {"omarchy-plugin": "not run: Omarchy plugin not built"}
 CORE = ("oxidepm", "oxidepmd", "oxidepm-sandbox")
 FLEET = ("fleet", "fleetd")
+VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
+
+
+def version_at_least(tokens, minimum=(0, 5, 0)):
+    for token in tokens:
+        match = VERSION.fullmatch(token)
+        if not match:
+            continue
+        parsed = tuple(int(part) for part in match.groups()[:3])
+        if parsed > minimum or (parsed == minimum and match[4] is None):
+            return True
+    return False
 
 
 def require(condition, message):
@@ -139,7 +152,7 @@ class Proof:
             self.write(host, "/state/f/participants.json", participants(host))
         context = self.runtime / "build"
         context.mkdir()
-        command = ("docker", "build", "--target", "container-proof", "--label", "oxidepm.lane=fl23",
+        command = ("docker", "build", "--target", "container-proof", "--label", "oxidepm.suite=container-proof",
                    "--label", f"oxidepm.proof={self.project}", "--build-arg", f"PROOF_UID={os.getuid()}",
                    "--tag", self.image, "--file", "-", context)
         built = run(command, data=(ROOT / "Dockerfile.test").read_bytes(), timeout=1200, code=None)
@@ -150,7 +163,7 @@ class Proof:
         for host in HOSTS:
             for binary in ("oxidepm", "oxidepmd"):
                 version = self.output(host, binary, "--version").decode().split()
-                require("0.5.0" in version, f"expected OxidePM 0.5.0, got {version}")
+                require(version_at_least(version), f"expected OxidePM 0.5.0 or later, got {version}")
             status = self.json(host, "oxidepm", "status", "--json")
             require(status["schema"] == 1 and status["apps"] == [],
                     f"expected an empty, running daemon on {host}")
@@ -159,13 +172,13 @@ class Proof:
         network = f"{self.project}-network"
         config, = json.loads(run(("docker", "network", "inspect", network), env=self.env).stdout)
         expected = {f"{self.project}-{host}" for host in HOSTS}
-        require(config["Internal"] and config["Labels"]["oxidepm.lane"] == "fl23",
+        require(config["Internal"] and config["Labels"]["oxidepm.suite"] == "container-proof",
                 "proof network is not private and labelled")
         require({member["Name"] for member in config["Containers"].values()} == expected,
                 "unexpected containers on the proof network")
         for name in sorted(expected):
             node, = json.loads(run(("docker", "container", "inspect", name), env=self.env).stdout)
-            require(node["Config"]["Labels"]["oxidepm.lane"] == "fl23"
+            require(node["Config"]["Labels"]["oxidepm.suite"] == "container-proof"
                     and set(node["NetworkSettings"]["Networks"]) == {network}
                     and not node["HostConfig"]["PortBindings"],
                     f"incorrect network isolation for {name}")
@@ -198,7 +211,7 @@ def prepare_binaries(bin_dir):
     core = Path(os.environ["OXIDEPM_CORE_TARGET_DIR"]).resolve() / "debug"
     fleet = Path(os.environ["CARGO_TARGET_DIR"]).resolve() / "debug"
     for name in CORE:
-        require((core / name).is_file(), f"missing {core / name}; prepare the OxidePM 0.5.0 binaries")
+        require((core / name).is_file(), f"missing {core / name}; prepare the OxidePM 0.5.0 or later binaries")
     env = os.environ | {"CARGO_BUILD_JOBS": "8", "CARGO_INCREMENTAL": "0"}
     subprocess.run(("cargo", "build", "--offline", "--locked", "-p", "fleet", "-p", "fleetd",
                     "--bin", "fleet", "--bin", "fleetd"), cwd=ROOT, env=env, check=True)
@@ -217,7 +230,7 @@ def main():
             "FLEET_PROOF_HOME must be an owner-only directory")
     evidence_root = home / "evidence"
     evidence_root.mkdir(exist_ok=True)
-    evidence = Path(tempfile.mkdtemp(prefix="oxd-fl23-", dir=evidence_root))
+    evidence = Path(tempfile.mkdtemp(prefix="oxd-proof-", dir=evidence_root))
     print(f"Proof evidence: {evidence}", flush=True)
     target = Path(os.environ["CARGO_TARGET_DIR"]).resolve()
     target.mkdir(parents=True, exist_ok=True)

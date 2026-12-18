@@ -38,5 +38,3 @@ route. A missing or invalid key returns 401, an unrecognized Host returns
 show empty panels or an unavailable report. Invalid private data returns
 503 without disclosing file contents. The Fleet store opens read-only.
 The listener reads recorded files and store rows only.
-
-owner-seen check pending (question D)

@@ -4,7 +4,7 @@ x-proof: &proof
   init: true
   entrypoint: ["python3", "/harness/node.py"]
   labels:
-    oxidepm.lane: fl23
+    oxidepm.suite: container-proof
   environment:
     HOME: /state/h
     FLEET_HOME: /state/f
@@ -46,4 +46,4 @@ networks:
     name: ${FLEET_PROOF_PROJECT:?set by the proof harness}-network
     internal: true
     labels:
-      oxidepm.lane: fl23
+      oxidepm.suite: container-proof

@@ -45,4 +45,5 @@ The train reads fixture data and writes proposals to the local database.
 A person performs all repository operations.
 
 See the [train fixture](../crates/fleetd/tests/fixtures/train.json) for a sample
-queue and batch history. Publication unavailable until SX-13 and owner question C.
+queue and batch history. Automatic publication is not enabled; a person pushes
+verified changes directly.

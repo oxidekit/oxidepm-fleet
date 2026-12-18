@@ -8,11 +8,11 @@ The nodes run on a private Docker network without published ports.
 Set `CARGO_TARGET_DIR` to a dedicated build directory for this checkout and
 `FLEET_PROOF_HOME` to an existing owner-only directory on the local build disk.
 Set `OXIDEPM_CORE_TARGET_DIR` to the dedicated core build directory containing
-the OxidePM 0.5.0 release source builds. The harness copies `oxidepm`,
+an OxidePM 0.5.0 or later release source build. The harness copies `oxidepm`,
 `oxidepmd`, and `oxidepm-sandbox` from that target's `debug` directory.
-For example, a checkout with the `v0.5.0` tag can build from a source archive
-without switching branches. Use a build with a glibc version supported by the
-test image.
+For example, a checkout at `v0.5.0` or a newer release tag can build from a
+source archive without switching branches. Use a build with a glibc version
+supported by the test image.
 
 ```sh
 core_source=$(mktemp -d "$FLEET_PROOF_HOME/core.XXXXXXXX")
@@ -41,7 +41,7 @@ harness removes its own containers, network, runtime homes and tagged image.
 | Mailbox thread with manual hand-in | The harness forwards the displayed message text and reply through local mailbox commands with the same thread ID. The receiver marks the text untrusted, strips terminal controls, acknowledges delivery and creates no approval. |
 | Hold visibility | A hold parks an app in the real supervisor. Fleet imports its status and displays the reason locally. A lane document projected from that status contributes a held count to the signed peer view. |
 | Recipe commands | The harness runs each `run=` block of `docs/recipes/two-machine-fleet.md` on the named node, in page order. A nonzero exit or missing expected text fails the scenario. The manifest lists each block's result, the SHA-256 of its output, the page digest and the blocks marked `not-run` with their reasons. |
-| Omarchy plugin | not run: FL-20 not built |
+| Omarchy plugin | not run: Omarchy plugin not built |
 
 The recipe page marks every fenced block with `# example: NAME run=a`, `run=b`
 or `run=both`, or with `# example: NAME not-run: REASON`. An optional

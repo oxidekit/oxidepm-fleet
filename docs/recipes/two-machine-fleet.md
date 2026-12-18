@@ -31,8 +31,8 @@ proof:
 - **container-tested**: a two-host container scenario exercises the rule.
 - **fixture-tested**: a test drives the real command against fixtures.
 - **unit-tested**: a test covers the library code.
-- **owner-seen**: the owner has watched the step on real hosts. This is still
-  to do for every step.
+- **live-verified**: an operator has watched the step on real hosts. This is
+  still to do for every step.
 
 The page's own commands also run in the container. That shows each command
 exists, exits cleanly and prints the expected text. It does not upgrade the
@@ -65,7 +65,8 @@ and its local approval socket.
 
 ```sh
 # example: versions run=both
-# expect: 0.5.0
+# expect: oxidepm
+# expect: fleet
 oxidepm --version
 fleet --version
 ```
@@ -556,7 +557,8 @@ container proof runs the command against live records.
   document built from the real OxidePM daemon's status.
 - The Omarchy plugin is not covered. It is not built yet.
 - No real hosts were used. The proof runs two containers on a private network
-  with throwaway keys and synthetic labels. Nothing here is owner-seen.
+  with throwaway keys and synthetic labels. Nothing here has been verified on
+  real hosts yet.
 - Some blocks are shown and never run: building Fleet, key generation, the
   peer inventory with real keys, the export account setup and the snapshot
   copy into that account. They need a network or administrator rights.
