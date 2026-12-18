@@ -1,4 +1,4 @@
-1b7810e215cef44bed9d4144f1bf69328ad077f6
+7500da1d4caf25cdcc47f53c0f2d64beb22d150b
 ui-web/schemas/agents.schema.json
 ui-web/schemas/answer-record.schema.json
 ui-web/schemas/items-source.schema.json
@@ -6,5 +6,6 @@ ui-web/schemas/items.schema.json
 ui-web/schemas/lane.schema.json
 ui-web/schemas/lanes-document.schema.json
 ui-web/schemas/machine.schema.json
+ui-web/schemas/presence.schema.json
 ui-web/schemas/question-record.schema.json
 ui-web/schemas/questions.schema.json

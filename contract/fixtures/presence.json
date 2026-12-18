@@ -1,0 +1,128 @@
+{
+  "valid": [
+    {
+      "schema": 1,
+      "generated_at": 1700000000,
+      "hosts": []
+    },
+    {
+      "schema": 1,
+      "generated_at": 1700000000,
+      "stale_after_secs": 300,
+      "hosts": [
+        {
+          "host": "build",
+          "updated_at": 1700000000,
+          "agents": [
+            {
+              "agent": "runner",
+              "terminal": "tty1",
+              "model": "small",
+              "account_mask": "a***",
+              "identity_checked_at": 1699999900,
+              "meter_pct": 42,
+              "state": "working",
+              "last_output_at": 1699999990,
+              "stuck": false
+            },
+            {
+              "agent": "idle-runner",
+              "terminal": null,
+              "model": null,
+              "account_mask": null,
+              "identity_checked_at": null,
+              "meter_pct": null,
+              "state": "idle",
+              "last_output_at": null,
+              "stuck": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "schema": 2,
+      "generated_at": 1700000000,
+      "hosts": []
+    },
+    {
+      "schema": 1,
+      "generated_at": 1700000000,
+      "hosts": [],
+      "extra": true
+    },
+    {
+      "schema": 1,
+      "generated_at": 1700000000,
+      "hosts": [
+        {
+          "host": "build",
+          "updated_at": 1700000000,
+          "agents": [
+            {
+              "agent": "runner",
+              "account_mask": "abcde",
+              "state": "working",
+              "stuck": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "generated_at": 1700000000,
+      "hosts": [
+        {
+          "host": "build",
+          "updated_at": 1700000000,
+          "agents": [
+            {
+              "agent": "runner",
+              "account_mask": "a@b",
+              "state": "working",
+              "stuck": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "generated_at": 1700000000,
+      "hosts": [
+        {
+          "host": "build",
+          "updated_at": 1700000000,
+          "agents": [
+            {
+              "agent": "runner",
+              "account_mask": "a\u0007b",
+              "state": "working",
+              "stuck": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "generated_at": 1700000000,
+      "hosts": [
+        {
+          "host": "build",
+          "updated_at": 1700000000,
+          "agents": [
+            {
+              "agent": "runner",
+              "state": "running",
+              "stuck": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
