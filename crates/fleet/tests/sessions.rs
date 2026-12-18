@@ -188,3 +188,46 @@ fn collector_only_reads_the_named_private_fixture() {
     assert!(!output.status.success());
     assert_eq!(output.stdout, b"unknown\n");
 }
+
+#[test]
+fn collector_treats_file_and_pointer_as_positional_arguments() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("-home");
+    private_directory(&root);
+    let raw = root.join("identity-fixtures");
+    private_directory(&raw);
+    let fixture = raw.join("-work.json");
+    let email = "fixture-owner@example.invalid";
+    private_json(&fixture, json!({"email": email}));
+    IdentityBook::open(&root)
+        .unwrap()
+        .enroll(&Label::new("-work").unwrap(), email)
+        .unwrap();
+    let path = format!(
+        "{}:/usr/bin:/bin",
+        Path::new(FLEET).parent().unwrap().display()
+    );
+    let output = Command::new(COLLECTOR)
+        .current_dir(temp.path())
+        .env("PATH", &path)
+        .env("FLEET_HOME", "-home")
+        .arg("-home/identity-fixtures/-work.json")
+        .arg("/email")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(output.stdout, b"match\n");
+    assert!(!root.join("identity-results").exists());
+
+    let flag_pointer = Command::new(COLLECTOR)
+        .current_dir(temp.path())
+        .env("PATH", &path)
+        .env("FLEET_HOME", "-home")
+        .arg("-home/identity-fixtures/-work.json")
+        .arg("--record")
+        .output()
+        .unwrap();
+    assert!(!flag_pointer.status.success());
+    assert_eq!(flag_pointer.stdout, b"unknown\n");
+    assert!(!root.join("identity-results").exists());
+}
